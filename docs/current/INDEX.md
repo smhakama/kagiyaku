@@ -17,6 +17,8 @@
 | 差し替え・照合値・決済の鍵の決定 | 届け先の差し替え・照合値の漏れ・決済会社の鍵に、どう手当てし何を受け入れたか | [decisions/ADR-008-envelope-swap-match-leak-payment-key.md](../decisions/ADR-008-envelope-swap-match-leak-payment-key.md) | 2026-12-25 |
 | 重さ「中」の 7 件の決定 | 本人へ戻す道・メールの本文・記録の保存・回復後の制限・端末を足すとき・会員登録をしない人を、どう決めたか | [decisions/ADR-009-medium-gaps-from-review.md](../decisions/ADR-009-medium-gaps-from-review.md) | 2026-12-25 |
 | 骨組みで見つかった 5 件の決定 | 配送の鍵の月・件数の上限の分け方・署名できない会員・会員登録をしない人のアドレス・販促の封を、どう決めたか | [decisions/ADR-010-fixes-from-skeleton.md](../decisions/ADR-010-fixes-from-skeleton.md) | 2026-12-25 |
+| 骨組みへの OK | 骨組みのどこまでに OK が出たか・案だったどの項目が決定になったか・何が含まれないか | [decisions/ADR-011-skeleton-approved.md](../decisions/ADR-011-skeleton-approved.md) | 2026-12-25 |
+| 届け先の住所の保存の義務の仮決め | 何を仮に置いたか・根拠はどこまでか・外れたらどうするか | [decisions/ADR-012-provisional-no-retention-duty-for-address.md](../decisions/ADR-012-provisional-no-retention-duty-for-address.md) | 2026-12-25 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-25 |
 | ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-25 |
