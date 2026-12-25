@@ -1,0 +1,17 @@
+# 索引
+
+索引だけを置く。状態・数値・手順は書かない。
+
+| 話題 | 答えられる問い | 本文 | 最終確認日 |
+|---|---|---|---|
+| 進み具合と未決事項 | 今どこまで進んだか・何が決まっていないか | [PROGRESS.md](../../PROGRESS.md) | 2026-12-25 |
+| 決まり | 何をしてよく、何をしてはいけないか | [CLAUDE.md](../../CLAUDE.md) | 2026-12-25 |
+| 目的の決定 | なぜ「設計の手本を公開する」を選んだか | [decisions/ADR-001-purpose-public-design-reference.md](../decisions/ADR-001-purpose-public-design-reference.md) | 2026-12-25 |
+| 4 区分の決定 | なぜ「誰が読めるか」で分け、EC を例にするか | [decisions/ADR-002-four-reader-classes.md](../decisions/ADR-002-four-reader-classes.md) | 2026-12-25 |
+| 鍵とログインの決定 | なぜ鍵を復元せず、パスワードを使わないか | [decisions/ADR-003-no-key-recovery-passwordless.md](../decisions/ADR-003-no-key-recovery-passwordless.md) | 2026-12-25 |
+| 名前の決定 | なぜ sealed-checkout にしたか | [decisions/ADR-004-name-sealed-checkout.md](../decisions/ADR-004-name-sealed-checkout.md) | 2026-12-25 |
+| 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
+| データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-25 |
+| ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-25 |
+| 名前の調査 | 前の名前と今の名前がほかで使われていないか・どこまで調べたか | [research/name-check.md](../research/name-check.md) | 2026-12-25 |
+| 最初の議論の論点 | EC に持ち込むと何が難しいか・どこから移すか | [research/first-discussion-20261225.md](../research/first-discussion-20261225.md) | 2026-12-25 |
