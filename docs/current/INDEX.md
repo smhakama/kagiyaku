@@ -6,6 +6,7 @@
 |---|---|---|---|
 | 進み具合と未決事項 | 今どこまで進んだか・何が決まっていないか | [PROGRESS.md](../../PROGRESS.md) | 2026-12-25 |
 | 決まり | 何をしてよく、何をしてはいけないか | [CLAUDE.md](../../CLAUDE.md) | 2026-12-25 |
+| 設計の骨組み | 全体がどう組み合わさるか・どの鍵で何を守るか・何を守らないか・何が未決か | [spec/design-skeleton.md](../spec/design-skeleton.md) | 2026-12-25 |
 | 目的の決定 | なぜ「設計の手本を公開する」を選んだか | [decisions/ADR-001-purpose-public-design-reference.md](../decisions/ADR-001-purpose-public-design-reference.md) | 2026-12-25 |
 | 4 区分の決定 | なぜ「誰が読めるか」で分け、EC を例にするか | [decisions/ADR-002-four-reader-classes.md](../decisions/ADR-002-four-reader-classes.md) | 2026-12-25 |
 | 鍵とログインの決定 | なぜ鍵を復元せず、パスワードを使わないか | [decisions/ADR-003-no-key-recovery-passwordless.md](../decisions/ADR-003-no-key-recovery-passwordless.md) | 2026-12-25 |
@@ -15,6 +16,7 @@
 | 一斉のメールの決定 | なぜ販促を同意した人の分だけにし、大事なお知らせを 2 人の承認で送るか | [decisions/ADR-007-bulk-mail-consent-key.md](../decisions/ADR-007-bulk-mail-consent-key.md) | 2026-12-25 |
 | 差し替え・照合値・決済の鍵の決定 | 届け先の差し替え・照合値の漏れ・決済会社の鍵に、どう手当てし何を受け入れたか | [decisions/ADR-008-envelope-swap-match-leak-payment-key.md](../decisions/ADR-008-envelope-swap-match-leak-payment-key.md) | 2026-12-25 |
 | 重さ「中」の 7 件の決定 | 本人へ戻す道・メールの本文・記録の保存・回復後の制限・端末を足すとき・会員登録をしない人を、どう決めたか | [decisions/ADR-009-medium-gaps-from-review.md](../decisions/ADR-009-medium-gaps-from-review.md) | 2026-12-25 |
+| 骨組みで見つかった 5 件の決定 | 配送の鍵の月・件数の上限の分け方・署名できない会員・会員登録をしない人のアドレス・販促の封を、どう決めたか | [decisions/ADR-010-fixes-from-skeleton.md](../decisions/ADR-010-fixes-from-skeleton.md) | 2026-12-25 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-25 |
 | ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-25 |
