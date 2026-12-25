@@ -10,8 +10,11 @@
 | 4 区分の決定 | なぜ「誰が読めるか」で分け、EC を例にするか | [decisions/ADR-002-four-reader-classes.md](../decisions/ADR-002-four-reader-classes.md) | 2026-12-25 |
 | 鍵とログインの決定 | なぜ鍵を復元せず、パスワードを使わないか | [decisions/ADR-003-no-key-recovery-passwordless.md](../decisions/ADR-003-no-key-recovery-passwordless.md) | 2026-12-25 |
 | 名前の決定 | なぜ sealed-checkout にしたか | [decisions/ADR-004-name-sealed-checkout.md](../decisions/ADR-004-name-sealed-checkout.md) | 2026-12-25 |
+| 内側の守りの決定 | なぜ内側でも封をしたまま保管し、届け先を 90 日で捨てるか・その条件は何か | [decisions/ADR-005-inner-sealed-store-and-opener.md](../decisions/ADR-005-inner-sealed-store-and-opener.md) | 2026-12-25 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-25 |
 | ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-25 |
+| 会社の内側の守り | 内側で誰がどう封を開くか・保存の義務と届け先の関係はどこまで分かったか・どこが弱いか | [research/inner-defense.md](../research/inner-defense.md) | 2026-12-25 |
+| 攻撃する側の目での点検 | 文書どうしがどこで食い違うか・どんな攻撃の道が書かれていないか | [research/review-attacker-view-20261225.md](../research/review-attacker-view-20261225.md) | 2026-12-25 |
 | 名前の調査 | 前の名前と今の名前がほかで使われていないか・どこまで調べたか | [research/name-check.md](../research/name-check.md) | 2026-12-25 |
 | 最初の議論の論点 | EC に持ち込むと何が難しいか・どこから移すか | [research/first-discussion-20261225.md](../research/first-discussion-20261225.md) | 2026-12-25 |
