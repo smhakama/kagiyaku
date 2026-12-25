@@ -12,6 +12,7 @@
 | 名前の決定 | なぜ sealed-checkout にしたか | [decisions/ADR-004-name-sealed-checkout.md](../decisions/ADR-004-name-sealed-checkout.md) | 2026-12-25 |
 | 内側の守りの決定 | なぜ内側でも封をしたまま保管し、届け先を 90 日で捨てるか・その条件は何か | [decisions/ADR-005-inner-sealed-store-and-opener.md](../decisions/ADR-005-inner-sealed-store-and-opener.md) | 2026-12-25 |
 | 配送の鍵の寿命と長期の控えの決定 | なぜ届け先を捨てる日数を店が決め、長期の控えを既定で作るか | [decisions/ADR-006-shipping-key-lifetime-and-archive.md](../decisions/ADR-006-shipping-key-lifetime-and-archive.md) | 2026-12-25 |
+| 一斉のメールの決定 | なぜ販促を同意した人の分だけにし、大事なお知らせを 2 人の承認で送るか | [decisions/ADR-007-bulk-mail-consent-key.md](../decisions/ADR-007-bulk-mail-consent-key.md) | 2026-12-25 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-25 |
 | ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-25 |
