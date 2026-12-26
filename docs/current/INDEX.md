@@ -27,6 +27,7 @@
 | 会社の内側の守り | 内側で誰がどう封を開くか・保存の義務と届け先の関係はどこまで分かったか・どこが弱いか | [research/inner-defense.md](../research/inner-defense.md) | 2026-12-25 |
 | 攻撃する側の目での点検 | 文書どうしがどこで食い違うか・どんな攻撃の道が書かれていないか | [research/review-attacker-view-20261225.md](../research/review-attacker-view-20261225.md) | 2026-12-25 |
 | Windows での確認の結果の置き場 | 見本を Windows で動かして見た結果をどこにどう置くか・何を書くか | [research/verification/README.md](../research/verification/README.md) | 2026-12-26 |
-| 思いつきとブレストのメモの置き場 | ブレストのメモをどこにどう置くか・決定とどう違うか | [research/ideas/README.md](../research/ideas/README.md) | 2026-12-26 |
+| 画面の確認 (2026-12-26) | 見本の画面を Windows のブラウザで動かして何を見たか・何を確かめられなかったか | [research/verification/20261226-画面の確認.md](../research/verification/20261226-画面の確認.md) | 2026-12-26 |
+| 思いつきのメモの置き場 | 思いついたことのメモをどこにどう置くか・決定とどう違うか | [research/ideas/README.md](../research/ideas/README.md) | 2026-12-26 |
 | 名前の調査 | 前の名前と今の名前がほかで使われていないか・どこまで調べたか | [research/name-check.md](../research/name-check.md) | 2026-12-25 |
 | 最初の議論の論点 | EC に持ち込むと何が難しいか・どこから移すか | [research/first-discussion-20261225.md](../research/first-discussion-20261225.md) | 2026-12-25 |
