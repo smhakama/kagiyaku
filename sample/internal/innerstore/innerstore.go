@@ -17,6 +17,9 @@ import (
 	"sealedcheckout.example/sample/internal/envelope"
 )
 
+// sinceFile は、保管場所をいつから使っているかの目印。名前が ".json" で終わらないので、封としては読まれない。
+const sinceFile = ".since"
+
 // leftoverAge は、書きかけを「前の回の残り」と見なすまでの時間。
 const leftoverAge = time.Hour
 
@@ -49,6 +52,10 @@ func Open(dir string) (*Store, error) {
 func New(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("innerstore: 保管場所を作れない: %w", err)
+	}
+	// 保管場所を作ったことを、親の置き場に書き切る (親より上を作った場合は見ていない)。
+	if err := syncDir(filepath.Dir(dir)); err != nil {
+		return nil, err
 	}
 	// 前に途中で止まったときの書きかけを消す。いま別のプログラムが書いている最中のものを消さないように、
 	// 古いものだけを消す。
@@ -160,6 +167,44 @@ func (s *Store) OrdersByKey() (map[string][]string, error) {
 		byKey[env.KeyID] = append(byKey[env.KeyID], id)
 	}
 	return byKey, nil
+}
+
+// Since は、この保管場所をいつから使っているかを返す。目印が無ければ、now を書いて返す。
+//
+// 鍵を捨てる前の確かめに使う。保管場所が失われて作り直されると、目印も新しくなるので、
+// 「作り直す前に受けた封は、ここには無いかもしれない」と分かる。
+// 古い控えから戻した場合は、目印も古いまま戻るので、見分けられない。
+func (s *Store) Since(now time.Time) (time.Time, error) {
+	path := filepath.Join(s.dir, sinceFile)
+	raw, err := os.ReadFile(path)
+	if err == nil {
+		since, err := time.Parse(time.RFC3339, strings.TrimSuffix(string(raw), "\n"))
+		if err != nil || !strings.HasSuffix(string(raw), "\n") { // 守り:目印の形
+			return time.Time{}, fmt.Errorf("%w: %s", ErrCorrupt, sinceFile)
+		}
+		return since, nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return time.Time{}, fmt.Errorf("innerstore: 目印を読めない: %w", err)
+	}
+	since := now.UTC().Truncate(time.Second)
+	tmp, err := os.CreateTemp(s.dir, ".incoming-*")
+	if err != nil {
+		return time.Time{}, fmt.Errorf("innerstore: 目印を書けない: %w", err)
+	}
+	defer os.Remove(tmp.Name())
+	_, writeErr := tmp.WriteString(since.Format(time.RFC3339) + "\n")
+	if err := errors.Join(writeErr, tmp.Sync(), tmp.Close()); err != nil {
+		return time.Time{}, fmt.Errorf("innerstore: 目印を書けない: %w", err)
+	}
+	// Link は、目印がすでにあれば失敗する。別のプログラムが先に書いていれば、そちらを読む。
+	if err := os.Link(tmp.Name(), path); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return s.Since(now)
+		}
+		return time.Time{}, fmt.Errorf("innerstore: 目印を置けない: %w", err)
+	}
+	return since, s.Sync()
 }
 
 // Sync は、封を置いたことを、保管場所ごと記憶装置に書き切る。

@@ -63,11 +63,21 @@ func outerClient() *puller.OuterClient {
 	return puller.NewOuterClient(requireEnv("SC_OUTER_URL"), requireEnv("SC_INNER_TOKEN"))
 }
 
+// openStore は、封の保管場所を開く。初めてなら作り、いつから使っているかの目印を置く。
 func openStore() (*innerstore.Store, error) {
-	return innerstore.New(filepath.Join(dataDir(), "envelopes"))
+	store, err := innerstore.New(filepath.Join(dataDir(), "envelopes"))
+	if err != nil {
+		return nil, err
+	}
+	_, err = store.Since(time.Now())
+	return store, err
 }
 
 func rotate(ctx context.Context) error {
+	// 鍵を作る前に、封の保管場所を用意する。保管場所が鍵より後にできると、その鍵は捨てられなくなる。
+	if _, err := openStore(); err != nil {
+		return err
+	}
 	ring, err := openRing()
 	if err != nil {
 		return err

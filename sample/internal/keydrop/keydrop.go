@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"sealedcheckout.example/sample/internal/innerstore"
 	"sealedcheckout.example/sample/internal/keyring"
@@ -92,22 +93,18 @@ func leftAtOuter(ctx context.Context, client *puller.OuterClient, current string
 	return nil
 }
 
-// stored は、保管してある封を、封をした鍵の名前ごとに返す。
-// 2 つ目の値は、今月の注文用の鍵 (current) のほかの鍵の封が、1 件も無いかどうか。
-// 今月の鍵の封は数えない: この回の取り込みで入った封だけで、「前からの封が残っている」と読まないため。
+// stored は、保管してある封を、封をした鍵の名前ごとに返す。2 つ目の値は、保管場所をいつから使っているか。
 // 読む前に、保管場所を書き切る。前の回が封の置き換えを書き切れずに止まっていても、書き切った封だけを根拠にするため。
-func stored(store *innerstore.Store, current string) (map[string][]string, bool, error) {
+func stored(store *innerstore.Store, now time.Time) (map[string][]string, time.Time, error) {
 	if err := store.Sync(); err != nil {
-		return nil, false, err
+		return nil, time.Time{}, err
+	}
+	since, err := store.Since(now)
+	if err != nil {
+		return nil, time.Time{}, err
 	}
 	byKey, err := store.OrdersByKey()
-	older := 0
-	for name := range byKey {
-		if name != current { // 守り:今月の鍵の封は前からの封に数えない
-			older++
-		}
-	}
-	return byKey, older == 0, err
+	return byKey, since, err
 }
 
 // Check は、置いてある鍵の 1 つずつについて、捨ててよいかを決める。鍵は捨てない。
@@ -118,14 +115,14 @@ func Check(ctx context.Context, ring *keyring.Ring, client *puller.OuterClient, 
 		return Report{}, keyring.ErrBadDays
 	}
 	current, pulled, collectErr := collect(ctx, ring, client, store)
-	byKey, empty, storeErr := stored(store, current)
+	byKey, since, storeErr := stored(store, ring.Now())
 	report := Report{Pulled: pulled, Unsure: errors.Join(collectErr, storeErr)}
 	names, err := ring.Names()
 	if err != nil {
 		return report, err
 	}
 	for _, name := range names {
-		d, err := decide(ring, name, days, orders{unshipped: byKey[name], storeEmpty: empty, unsure: report.Unsure, current: current})
+		d, err := decide(ring, name, days, orders{unshipped: byKey[name], since: since, unsure: report.Unsure, current: current})
 		if err != nil {
 			return report, fmt.Errorf("keydrop: 鍵 %q を調べられない: %w", name, err)
 		}
@@ -136,9 +133,10 @@ func Check(ctx context.Context, ring *keyring.Ring, client *puller.OuterClient, 
 
 // orders は、注文用の鍵を捨ててよいかを決める材料。
 type orders struct {
-	unshipped  []string
-	storeEmpty bool
-	unsure     error
+	unshipped []string
+	// since は、封の保管場所をいつから使っているか。
+	since  time.Time
+	unsure error
 	// current は、この回に公開した今月の注文用の鍵の名前。
 	current string
 }
@@ -191,11 +189,12 @@ func decideOrder(ring *keyring.Ring, name string, o orders) (Decision, error) {
 	if len(o.unshipped) > 0 { // 守り:未発送の注文
 		return Decision{Name: name, Why: "未発送の注文がある", Orders: o.unshipped}, nil
 	}
-	// 封が 1 件も無いのは、保管場所の中身が失われた場合と見分けられない。発送済みの封は、発送用の鍵の封として残るはずである。
-	if o.storeEmpty { // 守り:封が 1 件も無ければ捨てない
-		return Decision{Name: name, Why: "今月の鍵の封のほかに、保管してある封が 1 件も無い。保管場所を確かめる"}, nil
+	// 保管場所が鍵より後に作られていれば、その鍵の封を全部は持っていないかもしれない (失われて作り直された場合)。
+	created, err := ring.Created(name)
+	if err != nil || created.Before(o.since) { // 守り:保管場所が鍵より新しければ捨てない
+		return Decision{Name: name, Why: "封の保管場所が、この鍵を作る前からあると確かめられない。保管場所を確かめる"}, nil
 	}
-	return Decision{Name: name, Drop: true, Why: "その月の注文がすべて発送された"}, nil
+	return Decision{Name: name, Drop: true, Why: "その鍵の封が、保管場所にも外向きのサーバーにも残っていない"}, nil
 }
 
 // Apply は、捨てると決めた鍵を捨て、捨てた鍵の名前を返す。戻せない。

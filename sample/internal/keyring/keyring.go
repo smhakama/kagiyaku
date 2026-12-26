@@ -56,6 +56,8 @@ var (
 type storedKey struct {
 	KeyID      string `json:"key_id"`
 	PrivateKey string `json:"private_key"`
+	// Created は、鍵を作った時刻。封の保管場所が、この鍵より前からあるかを確かめるために使う。
+	Created string `json:"created,omitempty"`
 }
 
 type destroyedRecord struct {
@@ -72,15 +74,13 @@ type Ring struct {
 }
 
 func New(dir string, now func() time.Time) (*Ring, error) {
-	_, statErr := os.Stat(dir)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("keyring: 置き場を作れない: %w", err)
 	}
-	// 置き場を今作ったなら、作ったことを親の置き場に書き切る (親より上を作った場合は見ていない)。
-	if errors.Is(statErr, os.ErrNotExist) {
-		if err := syncDir(filepath.Dir(dir)); err != nil {
-			return nil, err
-		}
+	// 置き場を作ったことを、親の置き場に書き切る (親より上を作った場合は見ていない)。
+	// 前の回に書き切れなかった場合もあるので、毎回行う。
+	if err := syncDir(filepath.Dir(dir)); err != nil {
+		return nil, err
 	}
 	_, err := os.Stat(filepath.Join(dir, "current.json"))
 	if err == nil {
@@ -221,6 +221,26 @@ func (r *Ring) PrivateKey(name string) (hpke.PrivateKey, error) {
 	return envelope.ParsePrivateKey(rawKey)
 }
 
+// Created は、その名前の鍵を作った時刻を返す。書いていない鍵と、読めない鍵は、ErrCorrupt を返す。
+func (r *Ring) Created(name string) (time.Time, error) {
+	raw, err := os.ReadFile(r.path(name))
+	if errors.Is(err, os.ErrNotExist) {
+		return time.Time{}, ErrNoKey
+	}
+	if err != nil {
+		return time.Time{}, fmt.Errorf("keyring: 鍵を読めない: %w", err)
+	}
+	var stored storedKey
+	if json.Unmarshal(raw, &stored) != nil || stored.KeyID != name {
+		return time.Time{}, ErrCorrupt
+	}
+	created, err := time.Parse(time.RFC3339, stored.Created)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%w: 鍵を作った時刻が無い", ErrCorrupt)
+	}
+	return created, nil
+}
+
 // Current は、今月の鍵の名前と公開鍵を返す。まだ無ければ作る。
 func (r *Ring) Current(kind Kind) (string, []byte, error) {
 	name := string(kind) + "-" + r.now().Format(monthLayout)
@@ -253,7 +273,8 @@ func (r *Ring) create(name string) error {
 	if err != nil {
 		return err
 	}
-	raw, err := json.Marshal(storedKey{KeyID: name, PrivateKey: base64.StdEncoding.EncodeToString(rawKey)})
+	created := r.now().UTC().Format(time.RFC3339)
+	raw, err := json.Marshal(storedKey{KeyID: name, PrivateKey: base64.StdEncoding.EncodeToString(rawKey), Created: created})
 	if err != nil {
 		return err
 	}

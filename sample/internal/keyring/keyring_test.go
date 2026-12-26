@@ -392,3 +392,25 @@ func TestNewFailsWhenFirstStageLayoutCannotBeChecked(t *testing.T) {
 		t.Fatalf("第 1 段の鍵が残っていないかを調べられないのに始めたか、理由が違う: %v", err)
 	}
 }
+
+func TestCreatedReturnsTimeKeyWasMade(t *testing.T) {
+	ring, clock, dir := newRing(t, day(2026, 12, 26))
+	name, _, _ := ring.Current(KindOrder)
+	clock.t = day(2027, 1, 5)
+
+	created, err := ring.Created(name)
+
+	if err != nil || !created.Equal(day(2026, 12, 26)) {
+		t.Fatalf("鍵を作った時刻が違う: %v %v", created, err)
+	}
+	if _, err := ring.Created("order-202611"); !errors.Is(err, ErrNoKey) {
+		t.Fatalf("無い鍵の時刻を返した: %v", err)
+	}
+	old := filepath.Join(dir, "order-202610.json")
+	if err := os.WriteFile(old, []byte(`{"key_id":"order-202610","private_key":"x"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ring.Created("order-202610"); !errors.Is(err, ErrCorrupt) {
+		t.Fatalf("作った時刻の無い鍵の時刻を返した: %v", err)
+	}
+}

@@ -69,6 +69,10 @@ func newWorld(t *testing.T, at time.Time) *world {
 	if w.store, err = innerstore.New(w.envDir); err != nil {
 		t.Fatal(err)
 	}
+	// 本物の命令と同じに、鍵を作る前に、保管場所の目印を置く。
+	if _, err := w.store.Since(w.now()); err != nil {
+		t.Fatal(err)
+	}
 	l, err := ledger.Open(filepath.Join(t.TempDir(), "ledger.jsonl"), 100, w.now)
 	if err != nil {
 		t.Fatal(err)
@@ -522,32 +526,109 @@ func TestOrderArrivingDuringCheckDoesNotKeepLastMonthKey(t *testing.T) {
 	}
 }
 
-// 保管場所の中身が失われた場合と見分けられないので、封が 1 件も無いときは、過去の月の注文用の鍵を残す。
-func TestOrderKeyIsKeptWhenNoEnvelopeIsStored(t *testing.T) {
-	w := newWorld(t, date(2026, 12, 20))
-	w.at = date(2027, 1, 5)
-
-	d := w.check(90)["order-202612"]
-
-	if d.Drop || !strings.Contains(d.Why, "1 件も無い") {
-		t.Fatalf("封が 1 件も無いのに、注文用の鍵を捨てると決めた: %+v", d)
+// loseStore は、封の保管場所の中身 (目印を含む) が失われ、空の保管場所が作り直された場面を作る。
+func (w *world) loseStore() {
+	w.t.Helper()
+	if err := os.RemoveAll(w.envDir); err != nil {
+		w.t.Fatal(err)
+	}
+	store, err := innerstore.New(w.envDir)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	if _, err := store.Since(w.now()); err != nil {
+		w.t.Fatal(err)
 	}
 }
 
-// 保管場所の中身が失われた後でも、今月の注文は届く。この回に取り込んだ封だけで、「前からの封がある」と読まない。
-func TestOrderKeyIsKeptWhenOnlyThisMonthEnvelopesAreStored(t *testing.T) {
+// 保管場所が失われて作り直されると、失われた封の注文が未発送だったかは分からない。
+// その後に今月の注文を取り込んで発送しても、前の月の注文用の鍵は捨てない。
+func TestOrderKeyIsKeptWhenStoreWasRemadeAfterKey(t *testing.T) {
 	w := newWorld(t, date(2026, 12, 20))
+	w.order()
+	w.pull()
 	w.at = date(2027, 1, 5)
+	w.loseStore()
 	w.rotate()
 	id := w.order()
+	w.pull()
+	w.ship(id)
 
 	d := w.check(90)["order-202612"]
 
-	if !slices.Equal(w.pulled.Taken, []string{id}) {
-		t.Fatalf("前提: 今月の注文を、この回に取り込んでいない: %+v", w.pulled)
+	if w.unsure != nil {
+		t.Fatalf("前提: ほかの理由で残していないこと: %v", w.unsure)
 	}
-	if d.Drop || !strings.Contains(d.Why, "1 件も無い") {
-		t.Fatalf("今月の封しか無いのに、前の月の注文用の鍵を捨てると決めた: %+v", d)
+	if d.Drop || !strings.Contains(d.Why, "保管場所") {
+		t.Fatalf("保管場所が作り直された後に、前の月の注文用の鍵を捨てると決めた: %+v", d)
+	}
+	// 作り直した後に作った鍵は、次の月には捨てられる。
+	w.at = date(2027, 2, 5)
+	if d := w.check(90)["order-202701"]; !d.Drop {
+		t.Fatalf("作り直した後の鍵まで残した: %+v", d)
+	}
+}
+
+// 目印の無い保管場所 (目印を置く前の版で作ったものなど) は、いつからあるか分からない。調べた時を始まりにする。
+func TestOrderKeyIsKeptWhenStoreHasNoSinceMark(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	if err := os.Remove(filepath.Join(w.envDir, ".since")); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 1, 5)
+
+	d := w.check(90)["order-202612"]
+
+	if d.Drop || w.unsure != nil {
+		t.Fatalf("目印が無いのに、前の月の注文用の鍵を捨てると決めた: %+v unsure=%v", d, w.unsure)
+	}
+}
+
+// 作った時刻の書いていない鍵は、保管場所より前からあるかを確かめられない。
+func TestOrderKeyWithoutCreatedTimeIsKept(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	path := filepath.Join(w.keyDir, "order-202612.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var key map[string]string
+	if err := json.Unmarshal(raw, &key); err != nil || key["created"] == "" {
+		t.Fatalf("前提: 鍵に作った時刻が書いてある: %v %v", key, err)
+	}
+	delete(key, "created")
+	raw, _ = json.Marshal(key)
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 1, 5)
+
+	if d := w.check(90)["order-202612"]; d.Drop {
+		t.Fatalf("作った時刻の無い鍵を捨てると決めた: %+v", d)
+	}
+}
+
+// 壊れた目印は、確かめられないこととして返す。
+func TestBrokenSinceMarkIsReportedAsUnsure(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	if err := os.WriteFile(filepath.Join(w.envDir, ".since"), []byte("いつか\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 1, 5)
+
+	d := w.check(90)["order-202612"]
+
+	if d.Drop || w.unsure == nil {
+		t.Fatalf("目印を読めないのに、捨てると決めたか、知らせていない: %+v unsure=%v", d, w.unsure)
 	}
 }
 
@@ -603,7 +684,7 @@ func TestOrderKeyIsKeptWhenPendingListIsFull(t *testing.T) {
 	w.at = date(2027, 1, 5)
 	w.rotate()
 	key := w.publicKey()
-	// 内側が受けない封 (注文の番号が封の中と違う) を、今月の鍵で 1 ページ分ためる。
+	// 内側が受けない封 (版の番号が違う) を、今月の鍵で 1 ページ分ためる。
 	for i := 0; i < outerPage; i++ {
 		w.sendUntakable(key)
 	}
@@ -615,5 +696,20 @@ func TestOrderKeyIsKeptWhenPendingListIsFull(t *testing.T) {
 	}
 	if d.Drop || w.unsure == nil {
 		t.Fatalf("一覧が埋まっているのに、前の月の鍵を捨てると決めた: %+v unsure=%v", d, w.unsure)
+	}
+}
+
+// 途中で止まっても、それまでに確かめられなかったことは、呼ぶ側に返す。
+func TestCheckKeepsUnsureWhenItFailsHalfway(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	w.server.Close()
+	if err := os.WriteFile(filepath.Join(w.keyDir, "destroyed.jsonl"), []byte("{broken\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := Check(context.Background(), w.ring, w.client, w.store, 90)
+
+	if err == nil || report.Unsure == nil {
+		t.Fatalf("途中で止まったときに、確かめられなかったことを落とした: err=%v unsure=%v", err, report.Unsure)
 	}
 }
