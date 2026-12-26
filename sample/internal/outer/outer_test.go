@@ -460,6 +460,10 @@ func TestPageForbidsPlainFormSubmission(t *testing.T) {
 		!strings.Contains(page, `<button type="submit" id="submit-button" disabled>`) {
 		t.Fatal("配る画面の form が、プログラム無しでも送れる形になっている")
 	}
+	// プログラムを読み込めないときに、ボタンが押せない理由が画面に出ている。
+	if !strings.Contains(page, `<p id="message" role="status">画面の準備ができるまで、注文できません。`) {
+		t.Fatal("プログラムを読み込めないときの知らせが、配る画面に無い")
+	}
 }
 
 // 読めない注文のファイルが 1 つあっても、ほかの注文は内側へ渡す。

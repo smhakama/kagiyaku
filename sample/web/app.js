@@ -86,4 +86,6 @@ form.addEventListener("submit", async (event) => {
 
 // ボタンは、初めは押せない。このプログラムが読み込めて、封をする用意ができてから押せるようにする。
 // (読み込めないまま押されると、封をしていない届け先がそのままサーバーへ送られるため。)
+// 画面に初めから出ている「準備ができるまで注文できません」の知らせも、ここで消す。
 submitButton.disabled = false;
+message.textContent = "";
