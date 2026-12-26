@@ -20,11 +20,32 @@
 5. **remote を足す・公開に切り替えるのは、ユーザーの明示の指示があったときだけ。**
 6. git は必ずパス指定で stage する (`git add -A` と `git add .` は禁止)。
 
+## セッションの分け方 (ユーザー決定 2026-12-26)
+
+書く場所を 1 つにして、記録がぶつからないようにする。
+
+| 段階 | 場所 | 書いてよいもの |
+|---|---|---|
+| 思いつき・ブレスト | Windows の Claude Code (PowerShell から起こす) | `docs/research/ideas/` のメモだけ。ブランチ `ideas` に push する |
+| 議論して決める・記録する | 開発用のサーバーのセッション | main の文書 (ADR・骨組み・`PROGRESS.md`・索引・この決まり) |
+| 見本を書く・試験する | 開発用のサーバーのセッション (議論と並行するときは `git worktree` で分ける) | `sample/` (ブランチ) |
+| 画面を見る | Windows のブラウザ (サーバーへは SSH の転送でつなぐ) | 書かない。結果を、記録するセッションに伝える |
+
+Windows の側のセッションの決まり:
+
+1. main に commit しない。`PROGRESS.md`・索引・ADR・骨組み・この決まりを書き換えない。
+2. ブレストの結果は、`docs/research/ideas/` に 1 つの話題を 1 つのファイルで置き、ブランチ `ideas` に push する。
+3. 始めに `git pull`、終わりに push する。push していない考えは、ほかのセッションから見えない。
+4. コードは書かない。
+5. commit の作者のメールアドレスは、公開してよいもの (GitHub の noreply のアドレス) にしておく。設定は clone ごとに要る。
+6. ほかのプロジェクトの事情が混ざる生のメモは、リポジトリの外に置く。リポジトリには一般化した形だけを入れる (決まり 2・3)。
+
 ## 文書の置き場
 
 - 索引 = `docs/current/INDEX.md` (索引だけ。状態や手順は書かない)
 - 進み具合と未決事項 = `PROGRESS.md`
 - 見本のコード = `sample/` (説明は `sample/README.md`。main に入れるまでは、ブランチ `sample-order-flow` にだけある)
+- 思いつきとブレストのメモ = `docs/research/ideas/` (ブランチ `ideas`。決定ではない)
 - 仕様 = `docs/spec/`・運用と事実 = `docs/runbook/`・判断の履歴 = `docs/decisions/`・調査 = `docs/research/`・旧資料 = `docs/archive/`
 
 ## セッションの終わりに
