@@ -181,7 +181,8 @@ func (w *world) drop(days int) []string {
 	return dropped
 }
 
-// この段で示したいこと: 封の写しが残っていても、鍵を捨てた後は開けない。
+// この段で示したいこと: 封の写しが残っていても、鍵のファイルを消した後は、この置き場からは開けない
+// (鍵の写しが残っていれば開く)。
 func TestCopiedEnvelopesCannotBeOpenedAfterKeysAreDropped(t *testing.T) {
 	w := newWorld(t, date(2026, 12, 20))
 	id := w.order()

@@ -25,11 +25,25 @@ var (
 	ErrNotFound  = errors.New("innerstore: その注文の封が無い")
 	ErrCorrupt   = errors.New("innerstore: 保管してある封の形が正しくない")
 	ErrChanged   = errors.New("innerstore: 置き換える相手の封が、保管してある封と違う")
+	ErrNoStore   = errors.New("innerstore: 封の保管場所が無い")
 )
 
 // Store は封をファイルで保管する。1 つの注文に 1 つのファイル。
 type Store struct {
 	dir string
+}
+
+// Open は、すでにある保管場所を開く。無ければ作らずに ErrNoStore を返す。
+// 鍵を捨てる前の確かめに使う: 保管場所が無いことを「封が 1 件も無い」と読み違えないため。
+func Open(dir string) (*Store, error) {
+	info, err := os.Stat(dir)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && !info.IsDir()) { // 守り:保管場所が無ければ開かない
+		return nil, fmt.Errorf("%w: %s", ErrNoStore, dir)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("innerstore: 保管場所を調べられない: %w", err)
+	}
+	return New(dir)
 }
 
 func New(dir string) (*Store, error) {
@@ -101,7 +115,8 @@ func (s *Store) Put(env envelope.Envelope) error {
 	return s.Sync()
 }
 
-// Replace は、保管してある封 old を、封をし直した next に置き換える。old は残らない。
+// Replace は、保管してある封 old を、封をし直した next に置き換える。old のファイルは next に置き換わる
+// (記憶装置の中に残るかは見ていない)。
 // 名前の付け替え 1 回で置き換えるので、途中で止まっても、old か next のどちらかが残る。
 func (s *Store) Replace(old, next envelope.Envelope) error {
 	if err := envelope.Validate(next); err != nil {

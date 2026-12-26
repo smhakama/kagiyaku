@@ -49,6 +49,7 @@ MUTATIONS=(
   "今月の鍵を捨てない|internal/keyring/keyring.go|if|"
   "鍵のファイルを消す|internal/keyring/keyring.go|sed|s#os.Remove(r.path(name)); err != nil { // 守り#error(nil); err != nil { // 守り#"
   "置き換える相手|internal/innerstore/innerstore.go|if|"
+  "保管場所が無ければ開かない|internal/innerstore/innerstore.go|if|"
   "読めない封を飛ばさない|internal/innerstore/innerstore.go|sed|s#return nil, fmt.Errorf(\"innerstore: 封 %q を読めない: %w\", id, err)#continue#"
   "期限を延ばさない|internal/opener/opener.go|if|"
   "し直せなければ渡さない|internal/opener/opener.go|if|"

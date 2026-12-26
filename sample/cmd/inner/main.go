@@ -177,7 +177,11 @@ func dropKeys(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	store, err := openStore()
+	// 保管場所は作らない。無いことを「封が 1 件も無い」と読んで、鍵を捨てないため。
+	store, err := innerstore.Open(filepath.Join(dataDir(), "envelopes"))
+	if errors.Is(err, innerstore.ErrNoStore) {
+		return fmt.Errorf("鍵は捨てていない。封の保管場所を確かめる (初めてなら、先に pull を動かす): %w", err)
+	}
 	if err != nil {
 		return err
 	}

@@ -285,3 +285,45 @@ func TestOrdersByKeyGroupsAndFailsOnUnreadable(t *testing.T) {
 		t.Fatal("読めない封を黙って飛ばした")
 	}
 }
+
+func TestOpenRefusesMissingStoreAndDoesNotCreateIt(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "envelopes")
+
+	_, err := Open(dir)
+
+	if !errors.Is(err, ErrNoStore) {
+		t.Fatalf("無い保管場所を開いた: %v", err)
+	}
+	if _, statErr := os.Stat(dir); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("保管場所を作ってしまった: %v", statErr)
+	}
+}
+
+func TestOpenRefusesFileInPlaceOfStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "envelopes")
+	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Open(path); !errors.Is(err, ErrNoStore) {
+		t.Fatalf("ファイルを保管場所として開いた: %v", err)
+	}
+}
+
+func TestOpenReadsExistingStore(t *testing.T) {
+	dir := t.TempDir()
+	first, _ := New(dir)
+	env := sealed(t, "order-0001-abcd", "x")
+	if err := first.Put(env); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.Get("order-0001-abcd"); err != nil {
+		t.Fatalf("ある保管場所の封を読めない: %v", err)
+	}
+}
