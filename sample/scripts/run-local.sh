@@ -85,8 +85,7 @@ for pid in "${PIDS[@]}"; do
   kill -0 "$pid" 2>/dev/null || fail "起こしたサーバーが止まっている (ログ: $ROOT/outer.log $ROOT/ledger.log)"
 done
 
-bin/inner init
-bin/inner publish-key
+bin/inner rotate
 
 cat <<MSG
 
@@ -98,7 +97,9 @@ cat <<MSG
 別の端末で (sample/ の中で):
   scripts/local-inner.sh pull
   scripts/local-inner.sh open -order <注文の番号> -actor <名前> -role shipping -reason <理由> -ref <突き合わせの値>
+  scripts/local-inner.sh ship -order <注文の番号> -actor <名前> -role shipping -reason <理由> -ref <突き合わせの値>
   scripts/local-inner.sh status -order <注文の番号> -status shipped
+  scripts/local-inner.sh drop-keys
 
 本物の氏名や住所を入れないこと。
 MSG

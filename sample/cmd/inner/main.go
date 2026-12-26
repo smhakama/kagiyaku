@@ -1,41 +1,44 @@
-// inner は、内側の仕事 (鍵を作る・公開鍵を届ける・封を取りに行く・1 件開く・状態を返す) を行う。
+// inner は、内側の仕事 (鍵を作って届ける・封を取りに行く・1 件開く・発送する・状態を返す・鍵を捨てる) を行う。
 //
 // 検討中の見本であり、専門家の点検を受けていない。
 package main
 
 import (
 	"context"
-	"crypto/hpke"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
-	"sealedcheckout.example/sample/internal/envelope"
 	"sealedcheckout.example/sample/internal/innerstore"
+	"sealedcheckout.example/sample/internal/keydrop"
+	"sealedcheckout.example/sample/internal/keyring"
 	"sealedcheckout.example/sample/internal/ledger"
 	"sealedcheckout.example/sample/internal/opener"
 	"sealedcheckout.example/sample/internal/puller"
 )
 
 const usage = `使い方: inner <命令>
-  init          鍵を作る (すでにあれば何もしない)
-  publish-key   公開鍵を外向きのサーバーへ届ける
+  rotate        今月の注文用の鍵を (無ければ) 作り、公開鍵を外向きのサーバーへ届ける。月の初めに行う
   pull          外向きのサーバーへ封を取りに行く (封は開かない)
   open          1 件の封を開く  -order ID -actor 名前 -role 係 -reason 理由 -ref 突き合わせる値
+  ship          発送のために 1 件の封を開き、発送の月の鍵で封をし直す  (引数は open と同じ)
   status        注文の状態を外向きのサーバーへ返す  -order ID -status shipped
+  drop-keys     捨ててよい鍵を調べて表示する。鍵は捨てない  [-days 90]
+                -yes -days 日数 を付けると、捨ててよい鍵を捨てる。戻せない (-yes には日数の明示が要る)
+                (調べるときに、rotate と pull と同じことも行う)
 
 環境変数: SC_OUTER_URL SC_INNER_TOKEN SC_LEDGER_URL SC_LEDGER_TOKEN SC_INNER_DATA (既定 var/inner)`
 
-type storedKey struct {
-	KeyID      string `json:"key_id"`
-	PrivateKey string `json:"private_key"`
-}
+// defaultRetentionDays は、発送用の鍵を捨てるまでの日数の既定。
+// spec: docs/spec/design-skeleton.md §6
+const defaultRetentionDays = 90
 
 func dataDir() string {
 	if dir := os.Getenv("SC_INNER_DATA"); dir != "" {
@@ -44,7 +47,9 @@ func dataDir() string {
 	return "var/inner"
 }
 
-func keyPath() string { return filepath.Join(dataDir(), "keys", "current.json") }
+func openRing() (*keyring.Ring, error) {
+	return keyring.New(filepath.Join(dataDir(), "keys"), time.Now)
+}
 
 func requireEnv(name string) string {
 	value := os.Getenv(name)
@@ -52,89 +57,6 @@ func requireEnv(name string) string {
 		log.Fatalf("%s が無い", name)
 	}
 	return value
-}
-
-func loadKey() (string, hpke.PrivateKey, error) {
-	raw, err := os.ReadFile(keyPath())
-	if err != nil {
-		return "", nil, fmt.Errorf("鍵を読めない (先に init を行う): %w", err)
-	}
-	var stored storedKey
-	if err := json.Unmarshal(raw, &stored); err != nil {
-		return "", nil, err
-	}
-	rawKey, err := base64.StdEncoding.DecodeString(stored.PrivateKey)
-	if err != nil {
-		return "", nil, err
-	}
-	priv, err := envelope.ParsePrivateKey(rawKey)
-	return stored.KeyID, priv, err
-}
-
-// initKey は鍵を作る。鍵のファイルは、持ち主だけが読める権限にする。画面には公開鍵も出さない。
-func initKey() error {
-	// 前に途中で止まったときの書きかけ (秘密鍵の写し) が残っていれば、消す。
-	leftovers, err := filepath.Glob(filepath.Join(filepath.Dir(keyPath()), ".key-*"))
-	if err != nil {
-		return err
-	}
-	for _, path := range leftovers {
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	}
-	if _, err := os.Stat(keyPath()); err == nil {
-		fmt.Println("鍵はすでにある。")
-		return nil
-	}
-	priv, _, err := envelope.GenerateKey()
-	if err != nil {
-		return err
-	}
-	rawKey, err := priv.Bytes()
-	if err != nil {
-		return err
-	}
-	stored := storedKey{KeyID: "k-" + time.Now().Format("200601"), PrivateKey: base64.StdEncoding.EncodeToString(rawKey)}
-	raw, err := json.Marshal(stored)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(keyPath()), 0o700); err != nil {
-		return err
-	}
-	// 別の名前で書き終えてから、鍵の名前を付ける。書きかけのファイルが「鍵」として残らないようにする。
-	tmp, err := os.CreateTemp(filepath.Dir(keyPath()), ".key-*")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if _, err := tmp.Write(raw); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	// Link は、鍵がすでにあれば失敗する。前の鍵を書き換えない。
-	if err := os.Link(tmpName, keyPath()); err != nil {
-		return err
-	}
-	dir, err := os.Open(filepath.Dir(keyPath()))
-	if err != nil {
-		return err
-	}
-	defer dir.Close()
-	if err := dir.Sync(); err != nil {
-		return err
-	}
-	fmt.Printf("鍵を作った: %s\n", stored.KeyID)
-	return nil
 }
 
 func outerClient() *puller.OuterClient {
@@ -145,15 +67,16 @@ func openStore() (*innerstore.Store, error) {
 	return innerstore.New(filepath.Join(dataDir(), "envelopes"))
 }
 
-func publishKey(ctx context.Context) error {
-	keyID, priv, err := loadKey()
+func rotate(ctx context.Context) error {
+	ring, err := openRing()
 	if err != nil {
 		return err
 	}
-	if err := outerClient().PublishKey(ctx, keyID, priv.PublicKey().Bytes()); err != nil {
+	name, err := keydrop.Rotate(ctx, ring, outerClient())
+	if err != nil {
 		return err
 	}
-	fmt.Printf("公開鍵を届けた: %s\n", keyID)
+	fmt.Printf("公開鍵を届けた: %s\n", name)
 	return nil
 }
 
@@ -163,19 +86,25 @@ func pull(ctx context.Context) error {
 		return err
 	}
 	result, err := puller.Pull(ctx, outerClient(), store)
-	fmt.Printf("保管した: %d 件 / 保管済みだった: %d 件 / 同じ番号の別の封なので受けなかった: %d 件 / 形が正しくないので受けなかった: %d 件 / 外向きに残した: %d 件 / 保管したが知らせられなかった: %d 件\n",
-		len(result.Taken), len(result.AlreadyStored), len(result.Duplicates), len(result.Invalid), len(result.Failed), len(result.AckFailed))
+	printPullResult(result)
+	return err
+}
+
+// printPullResult は、取り込みの結果を画面に出す。
+func printPullResult(result puller.Result) {
+	fmt.Printf("保管した: %d 件 / 保管済みだった: %d 件 / 同じ番号の別の封なので受けなかった: %d 件 / 形が正しくないので受けなかった: %d 件 / 外向きに残した: %d 件 / 保管したが知らせられなかった: %d 件 / 発送済みの注文の封が外向きに残っていた (元の封と同じかは確かめていない): %d 件\n",
+		len(result.Taken), len(result.AlreadyStored), len(result.Duplicates), len(result.Invalid), len(result.Failed), len(result.AckFailed), len(result.AfterShip))
 	// 受けなかった注文と残した注文は、人が確かめられるように番号を出す (番号は秘密ではない)。
-	for label, ids := range map[string][]string{"同じ番号の別の封": result.Duplicates, "形が正しくない": result.Invalid, "外向きに残した": result.Failed, "保管したが知らせられなかった": result.AckFailed} {
+	for label, ids := range map[string][]string{"同じ番号の別の封": result.Duplicates, "形が正しくない": result.Invalid, "外向きに残した": result.Failed, "保管したが知らせられなかった": result.AckFailed, "発送済みの注文の封": result.AfterShip} {
 		for _, id := range ids {
 			fmt.Printf("  %s: %q\n", label, id)
 		}
 	}
-	return err
 }
 
-func openOne(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("open", flag.ExitOnError)
+// openOne は 1 件の封を開く。ship が真なら、発送の月の鍵で封をし直す。
+func openOne(ctx context.Context, name string, args []string, ship bool) error {
+	fs := flag.NewFlagSet(name, flag.ExitOnError)
 	order := fs.String("order", "", "注文の番号")
 	actor := fs.String("actor", "", "開く人の名前")
 	role := fs.String("role", "", "係")
@@ -184,7 +113,7 @@ func openOne(ctx context.Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	_, priv, err := loadKey()
+	ring, err := openRing()
 	if err != nil {
 		return err
 	}
@@ -193,14 +122,99 @@ func openOne(ctx context.Context, args []string) error {
 		return err
 	}
 	permitter := ledger.NewClient(requireEnv("SC_LEDGER_URL"), requireEnv("SC_LEDGER_TOKEN"))
-	addr, err := opener.New(priv, store, permitter).Open(ctx, opener.Request{
-		OrderID: *order, Actor: *actor, Role: *role, Reason: *reason, Ref: *ref,
-	})
+	op := opener.New(ring, store, permitter)
+	req := opener.Request{OrderID: *order, Actor: *actor, Role: *role, Reason: *reason, Ref: *ref}
+	var addr opener.Address
+	if ship {
+		var resealed bool
+		addr, resealed, err = op.Ship(ctx, req)
+		if err == nil && !resealed {
+			fmt.Fprintln(os.Stderr, "すでに発送用の鍵で封をしてあるので、開くだけにした。")
+		}
+	} else {
+		addr, err = op.Open(ctx, req)
+	}
 	if err != nil {
 		return err
 	}
 	// 開いた中身は、頼んだ人の画面にだけ出す。ファイルには書かない。
 	return json.NewEncoder(os.Stdout).Encode(addr)
+}
+
+// parseDropArgs は drop-keys の引数を読む。
+// 捨てるとき (-yes) は、日数を必ず明示させる。既定の日数のまま捨てて、日数の長い店の鍵を早く失うことを避ける。
+func parseDropArgs(args []string) (days int, yes bool, err error) {
+	fs := flag.NewFlagSet("drop-keys", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	// 日数は 10 進数で読む (flag.Int は、頭に 0 がある数を 8 進数として読む)。
+	daysFlag := fs.String("days", strconv.Itoa(defaultRetentionDays), "発送の月の末日から、発送用の鍵を捨てるまでの日数")
+	yesFlag := fs.Bool("yes", false, "捨ててよい鍵を捨てる。戻せない")
+	if err := fs.Parse(args); err != nil {
+		return 0, false, err
+	}
+	// -yes は値を取らない。「-yes true -days 180」と書くと、後ろが読まれずに残る。
+	if fs.NArg() != 0 { // 守り:余った引数
+		return 0, false, fmt.Errorf("読めない引数がある: %q (-yes には値を付けない)", fs.Args())
+	}
+	explicit := false
+	fs.Visit(func(f *flag.Flag) { explicit = explicit || f.Name == "days" })
+	if *yesFlag && !explicit { // 守り:捨てるときは日数を明示
+		return 0, false, errors.New("-yes を付けるときは、-days で日数を明示する (既定の日数のままでは捨てない)")
+	}
+	days, err = strconv.Atoi(*daysFlag)
+	if err != nil {
+		return 0, false, fmt.Errorf("日数を読めない: %q", *daysFlag)
+	}
+	return days, *yesFlag, nil
+}
+
+func dropKeys(ctx context.Context, args []string) error {
+	days, yes, err := parseDropArgs(args)
+	if err != nil {
+		return err
+	}
+	ring, err := openRing()
+	if err != nil {
+		return err
+	}
+	// 保管場所は作らない。無いことを「封が 1 件も無い」と読んで、鍵を捨てないため。
+	store, err := innerstore.Open(filepath.Join(dataDir(), "envelopes"))
+	if errors.Is(err, innerstore.ErrNoStore) {
+		return fmt.Errorf("鍵は捨てていない。封の保管場所を確かめる (初めてなら、先に pull を動かす): %w", err)
+	}
+	if err != nil {
+		return err
+	}
+	decisions, pulled, unsure, err := keydrop.Check(ctx, ring, outerClient(), store, days)
+	// 調べるときにも封を取り込む。差し替えの兆しなどを、pull と同じ形で出す。
+	printPullResult(pulled)
+	if err != nil {
+		return err
+	}
+	for _, d := range decisions {
+		label := "残す"
+		if d.Drop {
+			label = "捨ててよい"
+		}
+		fmt.Printf("%s: %s (%s)\n", label, d.Name, d.Why)
+		for _, id := range d.Orders {
+			fmt.Printf("  未発送: %q\n", id)
+		}
+	}
+	if yes {
+		dropped, err := keydrop.Apply(ring, decisions)
+		fmt.Printf("捨てた鍵: %d 個 %v\n", len(dropped), dropped)
+		if err != nil {
+			return err
+		}
+	} else {
+		fmt.Println("鍵は捨てていない。捨てるときは -yes と -days を付ける (戻せない)。")
+	}
+	// 切り替えか取り込みが途中で失敗していたら、成功として終わらない。
+	if unsure != nil {
+		return fmt.Errorf("鍵の切り替えか封の取り込みを、確かめられなかった。注文用の鍵は残した: %w", unsure)
+	}
+	return nil
 }
 
 func setStatus(ctx context.Context, args []string) error {
@@ -220,16 +234,18 @@ func run(args []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	switch args[0] {
-	case "init":
-		return initKey()
-	case "publish-key":
-		return publishKey(ctx)
+	case "rotate":
+		return rotate(ctx)
 	case "pull":
 		return pull(ctx)
 	case "open":
-		return openOne(ctx, args[1:])
+		return openOne(ctx, "open", args[1:], false)
+	case "ship":
+		return openOne(ctx, "ship", args[1:], true)
 	case "status":
 		return setStatus(ctx, args[1:])
+	case "drop-keys":
+		return dropKeys(ctx, args[1:])
 	default:
 		return errors.New(usage)
 	}

@@ -214,3 +214,116 @@ func TestNewRemovesLeftoverIncomingFiles(t *testing.T) {
 		t.Fatalf("いま書いている最中かもしれない書きかけを消した: %v", err)
 	}
 }
+
+func TestReplaceLeavesOnlyNewEnvelope(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := New(dir)
+	old, next := sealed(t, "order-0001-abcd", "x"), sealed(t, "order-0001-abcd", "x")
+	if err := s.Put(old); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Replace(old, next); err != nil {
+		t.Fatal(err)
+	}
+
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 1 {
+		t.Fatalf("封が 1 つになっていない: %v", entries)
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "order-0001-abcd.json"))
+	if strings.Contains(string(raw), old.Sealed) || !strings.Contains(string(raw), next.Sealed) {
+		t.Fatal("元の封が残っているか、新しい封が無い")
+	}
+}
+
+func TestReplaceRefusesWrongTargetAndKeepsStoredOne(t *testing.T) {
+	s, _ := New(t.TempDir())
+	stored := sealed(t, "order-0001-abcd", "x")
+	if err := s.Put(stored); err != nil {
+		t.Fatal(err)
+	}
+	another := sealed(t, "order-0001-abcd", "y")
+	invalid := stored
+	invalid.Sealed = ""
+
+	if err := s.Replace(another, another); !errors.Is(err, ErrChanged) {
+		t.Fatalf("保管してある封と違うのに置き換えた: %v", err)
+	}
+	if err := s.Replace(stored, sealed(t, "order-0002-abcd", "x")); !errors.Is(err, ErrChanged) {
+		t.Fatalf("別の注文の封に置き換えた: %v", err)
+	}
+	if err := s.Replace(stored, invalid); err == nil {
+		t.Fatal("形の正しくない封に置き換えた")
+	}
+	unknown := sealed(t, "order-0003-abcd", "x")
+	if err := s.Replace(unknown, unknown); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("無い封を置き換えた: %v", err)
+	}
+	if got, _ := s.Get("order-0001-abcd"); got != stored {
+		t.Fatal("断ったのに、保管してある封が変わった")
+	}
+}
+
+func TestOrdersByKeyGroupsAndFailsOnUnreadable(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := New(dir)
+	for _, id := range []string{"order-0001-abcd", "order-0002-abcd"} {
+		if err := s.Put(sealed(t, id, "x")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.OrdersByKey()
+	if err != nil || len(got) != 1 || len(got["k1"]) != 2 {
+		t.Fatalf("鍵ごとに分けられない: %v %v", got, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "order-0003-abcd.json"), []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.OrdersByKey(); err == nil {
+		t.Fatal("読めない封を黙って飛ばした")
+	}
+}
+
+func TestOpenRefusesMissingStoreAndDoesNotCreateIt(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "envelopes")
+
+	_, err := Open(dir)
+
+	if !errors.Is(err, ErrNoStore) {
+		t.Fatalf("無い保管場所を開いた: %v", err)
+	}
+	if _, statErr := os.Stat(dir); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("保管場所を作ってしまった: %v", statErr)
+	}
+}
+
+func TestOpenRefusesFileInPlaceOfStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "envelopes")
+	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Open(path); !errors.Is(err, ErrNoStore) {
+		t.Fatalf("ファイルを保管場所として開いた: %v", err)
+	}
+}
+
+func TestOpenReadsExistingStore(t *testing.T) {
+	dir := t.TempDir()
+	first, _ := New(dir)
+	env := sealed(t, "order-0001-abcd", "x")
+	if err := first.Put(env); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.Get("order-0001-abcd"); err != nil {
+		t.Fatalf("ある保管場所の封を読めない: %v", err)
+	}
+}

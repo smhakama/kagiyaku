@@ -43,31 +43,63 @@ MUTATIONS=(
   "返事の照合|internal/ledger/http.go|if|"
   "許可の求めは回送に従わない|internal/ledger/http.go|sed|s#return http.ErrUseLastResponse }, // 守り:許可の求めは回送に従わない#return nil },#"
   "取り込みは回送に従わない|internal/puller/puller.go|sed|s#return http.ErrUseLastResponse }, // 守り:取り込みは回送に従わない#return nil },#"
+  '鍵の名前の形|internal/keyring/keyring.go|sed|s/`^(order/`(order/'
+  "捨てた鍵を使わない|internal/keyring/keyring.go|if|"
+  "鍵の名前の一致|internal/keyring/keyring.go|if|"
+  "今月の鍵を捨てない|internal/keyring/keyring.go|if|"
+  "鍵のファイルを消す|internal/keyring/keyring.go|sed|s#os.Remove(r.path(name)); err != nil { // 守り#error(nil); err != nil { // 守り#"
+  "置き換える相手|internal/innerstore/innerstore.go|if|"
+  "保管場所が無ければ開かない|internal/innerstore/innerstore.go|if|"
+  "読めない封を飛ばさない|internal/innerstore/innerstore.go|sed|s#return nil, fmt.Errorf(\"innerstore: 封 %q を読めない: %w\", id, err)#continue#"
+  "期限を延ばさない|internal/opener/opener.go|if|"
+  "し直せなければ渡さない|internal/opener/opener.go|if|"
+  "封を置き換える|internal/opener/opener.go|sed|s#return o.store.Replace(got.env, next)#_ = next; return nil#"
+  "外向きに残った封|internal/keydrop/keydrop.go|if|"
+  "期限の前|internal/keydrop/keydrop.go|if|"
+  "確かめられなければ捨てない|internal/keydrop/keydrop.go|if|"
+  "未発送の注文|internal/keydrop/keydrop.go|if|"
+  "日数を末日から数える|internal/keyring/keyring.go|sed|s/month.AddDate(0, 1, days)/month.AddDate(0, 0, days)/"
+  "記録が書けなければ消さない|internal/keyring/keyring.go|if|"
+  "鍵の写しも消す|internal/keyring/keyring.go|sed|s#r.removeCopies(name); err != nil#error(nil); err != nil#"
+  "注文用の鍵の封だけ受ける|internal/puller/puller.go|if|"
+  "発送済みの注文の封|internal/puller/puller.go|if|"
+  "外向きの読めない注文|internal/keydrop/keydrop.go|if|"
+  "今の鍵の封だけ受ける|internal/outer/outer.go|if|"
+  "余った引数|cmd/inner/main.go|if|"
+  "捨てるときは日数を明示|cmd/inner/main.go|if|"
+  "消し残した鍵|internal/keydrop/keydrop.go|if|"
   "form の送信を止める|internal/outer/outer.go|sed|s# form-action 'none';##"
 )
 
+# 写しは壊し方ごとに別の場所に作るので、並行に動かせる。機械を占有しないように、数を絞る。
+JOBS="${SC_MUTATION_JOBS:-$(( $(nproc) * 3 / 8 ))}"
+[ "$JOBS" -ge 1 ] || JOBS=1
+[ "$JOBS" -le 6 ] || JOBS=6
+export GOMAXPROCS=2
+# 写しの場所が違っても、コンパイルの結果を使い回す。壊した所に関わらない部品の試験は、Go が前の結果を使う。
+# 壊した部品と、それを使う部品は、中身が変わるので必ず走り直す。
+export GOFLAGS=-trimpath
+
 copy_source() {
-  rm -rf "$WORK/sample"
-  mkdir -p "$WORK/sample"
-  (cd "$SRC" && tar cf - --exclude=./var --exclude=./bin --exclude=./web/node_modules .) | (cd "$WORK/sample" && tar xf -)
+  mkdir -p "$1"
+  (cd "$SRC" && tar cf - --exclude=./var --exclude=./bin --exclude=./web/node_modules .) | (cd "$1" && tar xf -)
 }
 
 # 写しを作れなければ、壊す前のコードを試験して「見つけた」と数えてしまう。その場で終わる。
-copy_or_stop() { copy_source || { echo "NG: コードの写しを作れない。" >&2; exit 1; }; }
-
-copy_or_stop
-if ! (cd "$WORK/sample" && go test -count=1 ./... >/dev/null 2>&1); then
+copy_source "$WORK/base" || { echo "NG: コードの写しを作れない。" >&2; exit 1; }
+if ! (cd "$WORK/base" && go test ./... >/dev/null 2>&1); then
   echo "NG: 壊す前の試験が通らない。先にそれを直す。" >&2
   exit 1
 fi
 
-found=0; missed=0; broken=0
-for entry in "${MUTATIONS[@]}"; do
+# 1 つの壊し方を試し、結果を 1 行で出す。行の頭は 見つけた・見逃した・NG のどれか。
+try_one() {
+  local dir="$1" entry="$2" name file kind arg target before output failed
   IFS='|' read -r name file kind arg <<<"$entry"
   # sed の式の中の "|" は区切りと重なるので、4 つ目より後ろをつなぎ直す。
   arg="${entry#*|*|*|}"
-  copy_or_stop
-  target="$WORK/sample/$file"
+  copy_source "$dir" || { echo "NG  $name: コードの写しを作れない"; return; }
+  target="$dir/$file"
   before="$(sha256sum "$target")"
   case "$kind" in
     if)  sed -i "s#^\([[:space:]]*\)if \(.*; \)\{0,1\}\(.*\) { // 守り:${name}\$#\1if \2(\3) \&\& false { // 守り:${name}#" "$target" ;;
@@ -76,30 +108,40 @@ for entry in "${MUTATIONS[@]}"; do
   esac
   if [ "$before" = "$(sha256sum "$target")" ]; then
     echo "NG  $name: 壊せなかった (目印か式がコードと合っていない)"
-    broken=$((broken + 1))
-    continue
+    return
   fi
+  output="$(cd "$dir" && go test ./... 2>&1)"
   # 壊した版がコンパイルできなければ、試験が見つけたことにならない。
-  if ! (cd "$WORK/sample" && go vet ./... >/dev/null 2>&1); then
+  if grep -qE '\[(build|setup) failed\]' <<<"$output"; then
     echo "NG  $name: 壊した版がコンパイルできない (壊し方を直す)"
-    broken=$((broken + 1))
-    continue
+    return
   fi
-  output="$(cd "$WORK/sample" && go test -count=1 ./... 2>&1)"
   failed="$(grep -E '^--- FAIL' <<<"$output" | head -3 | sed 's/^--- FAIL: \([^ ]*\).*/\1/' | paste -sd' ' -)"
   if [ -n "$failed" ]; then
     # 落ちた試験の名前を出す。関係のない理由で落ちていないかを、人が見て確かめられるようにする。
     echo "見つけた  $name  ← $failed"
-    found=$((found + 1))
   elif grep -q '^FAIL' <<<"$output"; then
     echo "NG  $name: 試験が、試験の失敗でない理由で止まった"
-    broken=$((broken + 1))
   else
     echo "見逃した  $name ($file)"
-    missed=$((missed + 1))
   fi
-done
+}
 
+mkdir -p "$WORK/results"
+running=0
+for n in "${!MUTATIONS[@]}"; do
+  if [ "$running" -ge "$JOBS" ]; then wait -n; running=$((running - 1)); fi
+  { try_one "$WORK/m$n" "${MUTATIONS[$n]}" >"$WORK/results/$(printf '%03d' "$n")"; rm -rf "${WORK:?}/m$n"; } &
+  running=$((running + 1))
+done
+wait
+
+RESULTS="$(cat "$WORK"/results/*)"
+echo "$RESULTS"
+found="$(grep -c '^見つけた' <<<"$RESULTS")"
+missed="$(grep -c '^見逃した' <<<"$RESULTS")"
+# 結果の行が無いもの (途中で止まったもの) も、壊せなかった側に数える。
+broken=$((${#MUTATIONS[@]} - found - missed))
 echo
 echo "壊した版: ${#MUTATIONS[@]} / 試験が見つけた: $found / 見逃した: $missed / 壊せなかった: $broken"
 [ "$missed" -eq 0 ] && [ "$broken" -eq 0 ]

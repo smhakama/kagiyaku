@@ -248,6 +248,7 @@ func TestInnerEndpointsRequireToken(t *testing.T) {
 		body         any
 	}{
 		{http.MethodGet, "/inner/pending", nil},
+		{http.MethodGet, "/inner/unreadable", nil},
 		{http.MethodPost, "/inner/ack", map[string]string{"order_id": id}},
 		{http.MethodPost, "/inner/status", map[string]string{"order_id": id, "status": StatusShipped}},
 		{http.MethodPut, "/inner/pubkey", PublicKey{KeyID: "evil", PublicKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}},
@@ -478,5 +479,23 @@ func TestPendingSkipsUnreadableOrderFile(t *testing.T) {
 
 	if code != http.StatusOK || !strings.Contains(string(raw), id) {
 		t.Fatalf("読めないファイルのせいで、ほかの注文を渡せない: %d %s", code, raw)
+	}
+}
+
+// 読めない注文のファイルは預かりの一覧に出ない。内側が見誤らないように、数を返す。
+func TestUnreadableCountsBrokenOrderFiles(t *testing.T) {
+	f := newFixture(t)
+	id := f.place()
+	if code, raw := f.do(http.MethodGet, "/inner/unreadable", token, nil); code != http.StatusOK || !strings.Contains(string(raw), `"unreadable":0`) {
+		t.Fatalf("読めない注文が無いのに 0 でない: %d %s", code, raw)
+	}
+	if err := os.WriteFile(filepath.Join(f.dataDir, "orders", id+".json"), []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	code, raw := f.do(http.MethodGet, "/inner/unreadable", token, nil)
+
+	if code != http.StatusOK || !strings.Contains(string(raw), `"unreadable":1`) {
+		t.Fatalf("読めない注文を数えていない: %d %s", code, raw)
 	}
 }
