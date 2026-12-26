@@ -72,11 +72,22 @@ type Ring struct {
 }
 
 func New(dir string, now func() time.Time) (*Ring, error) {
+	_, statErr := os.Stat(dir)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("keyring: 置き場を作れない: %w", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "current.json")); err == nil {
+	// 置き場を今作ったなら、作ったことを親の置き場に書き切る (親より上を作った場合は見ていない)。
+	if errors.Is(statErr, os.ErrNotExist) {
+		if err := syncDir(filepath.Dir(dir)); err != nil {
+			return nil, err
+		}
+	}
+	_, err := os.Stat(filepath.Join(dir, "current.json"))
+	if err == nil {
 		return nil, ErrOldLayout
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("keyring: 第 1 段の鍵が残っていないかを調べられない: %w", err)
 	}
 	// 前に途中で止まったときの書きかけ (秘密鍵の写し) を消す。いま書いている最中のものは消さない。
 	leftovers, err := tempFiles(dir, tmpPattern, recordTmpPattern)
@@ -85,7 +96,7 @@ func New(dir string, now func() time.Time) (*Ring, error) {
 	}
 	for _, path := range leftovers {
 		info, err := os.Stat(path)
-		if errors.Is(err, os.ErrNotExist) || (err == nil && time.Since(info.ModTime()) < leftoverAge) {
+		if errors.Is(err, os.ErrNotExist) || (err == nil && time.Since(info.ModTime()) < leftoverAge) { // 守り:新しい書きかけは消さない
 			continue
 		}
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -385,8 +396,10 @@ func (r *Ring) recordDestroyed(name string) error {
 }
 
 // sync は、ファイルを置いたこと・消したことを、置き場ごと記憶装置に書き切る。
-func (r *Ring) sync() error {
-	d, err := os.Open(r.dir)
+func (r *Ring) sync() error { return syncDir(r.dir) }
+
+func syncDir(dir string) error {
+	d, err := os.Open(dir)
 	if err != nil {
 		return fmt.Errorf("keyring: 置き場を開けない: %w", err)
 	}

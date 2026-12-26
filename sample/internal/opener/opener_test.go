@@ -287,6 +287,27 @@ func TestShipDoesNotHandOverAddressWhenResealFails(t *testing.T) {
 	}
 }
 
+// noShipKey は、発送用の鍵を出せない鍵の置き場。
+type noShipKey struct{ *keyring.Ring }
+
+func (noShipKey) ShipKey() (string, []byte, error) { return "", nil, errors.New("鍵を作れない") }
+
+func TestShipDoesNotHandOverAddressWhenShipKeyIsUnavailable(t *testing.T) {
+	f := newFixture(t, 5)
+	f.put(t, orderID, goodAddress(orderID))
+	before, _ := f.store.Get(orderID)
+	o := New(noShipKey{f.keys}, f.store, localPermitter{f.ledger})
+
+	got, resealed, err := o.Ship(context.Background(), staff(orderID))
+
+	if !errors.Is(err, ErrNotResealed) || resealed || got != (Address{}) {
+		t.Fatalf("発送用の鍵が無いのに届け先を渡した: %+v %v %v", got, resealed, err)
+	}
+	if after, _ := f.store.Get(orderID); after.KeyID != before.KeyID || after.Sealed != before.Sealed {
+		t.Fatalf("し直せなかったのに、保管してある封が変わった")
+	}
+}
+
 func TestShipDoesNothingWhenLedgerIsDown(t *testing.T) {
 	f := newFixture(t, 5)
 	f.put(t, orderID, goodAddress(orderID))

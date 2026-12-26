@@ -155,11 +155,12 @@ func (w *world) ship(id string) {
 
 func (w *world) check(days int) map[string]Decision {
 	w.t.Helper()
-	list, pulled, unsure, err := Check(context.Background(), w.ring, w.client, w.store, days)
+	report, err := Check(context.Background(), w.ring, w.client, w.store, days)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	w.pulled, w.unsure = pulled, unsure
+	list := report.Decisions
+	w.pulled, w.unsure = report.Pulled, report.Unsure
 	got := map[string]Decision{}
 	for _, d := range list {
 		got[d.Name] = d
@@ -169,11 +170,12 @@ func (w *world) check(days int) map[string]Decision {
 
 func (w *world) drop(days int) []string {
 	w.t.Helper()
-	list, pulled, unsure, err := Check(context.Background(), w.ring, w.client, w.store, days)
+	report, err := Check(context.Background(), w.ring, w.client, w.store, days)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	w.pulled, w.unsure = pulled, unsure
+	list := report.Decisions
+	w.pulled, w.unsure = report.Pulled, report.Unsure
 	dropped, err := Apply(w.ring, list)
 	if err != nil {
 		w.t.Fatal(err)
@@ -403,7 +405,7 @@ func TestOrderKeyIsKeptWhenStoredEnvelopeIsUnreadable(t *testing.T) {
 func TestCheckRejectsBadDaysWithoutShipKeys(t *testing.T) {
 	w := newWorld(t, date(2026, 12, 20))
 	for _, days := range []int{0, -1, keyring.MaxRetentionDays + 1} {
-		if _, _, _, err := Check(context.Background(), w.ring, w.client, w.store, days); !errors.Is(err, keyring.ErrBadDays) {
+		if _, err := Check(context.Background(), w.ring, w.client, w.store, days); !errors.Is(err, keyring.ErrBadDays) {
 			t.Fatalf("%d 日を受け付けた: %v", days, err)
 		}
 	}
@@ -450,7 +452,78 @@ func TestCheckAloneDropsNothingAndRejectsBadDays(t *testing.T) {
 			t.Fatalf("調べただけなのに鍵が使えない: %v", err)
 		}
 	}
-	if _, _, _, err := Check(context.Background(), w.ring, w.client, w.store, 0); !errors.Is(err, keyring.ErrBadDays) {
+	if _, err := Check(context.Background(), w.ring, w.client, w.store, 0); !errors.Is(err, keyring.ErrBadDays) {
 		t.Fatalf("0 日を受け付けた: %v", err)
+	}
+}
+
+// afterUnreadable は、外向きのサーバーが「読めない注文の数」を返した直後に、1 度だけ hook を動かす。
+// 取り込みが終わってから、残りの封を数えるまでの間に、注文が届く場面を作る。
+type afterUnreadable struct {
+	hook func()
+	done bool
+}
+
+func (a *afterUnreadable) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err == nil && !a.done && req.URL.Path == "/inner/unreadable" {
+		a.done = true
+		a.hook()
+	}
+	return resp, err
+}
+
+func TestOrderArrivingDuringCheckDoesNotKeepLastMonthKey(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	w.at = date(2027, 1, 5)
+	var late string
+	hook := &afterUnreadable{hook: func() { late = w.order() }}
+	w.client.HTTP = &http.Client{Transport: hook}
+
+	d := w.check(90)["order-202612"]
+
+	if !hook.done || late == "" {
+		t.Fatal("前提: 調べている最中に注文が届いていない")
+	}
+	if !d.Drop || w.unsure != nil {
+		t.Fatalf("今月の鍵の注文が届いただけで、前の月の鍵を残した: %+v unsure=%v", d, w.unsure)
+	}
+	if _, err := w.store.Get(late); !errors.Is(err, innerstore.ErrNotFound) {
+		t.Fatalf("前提: 届いた注文は、まだ外向きにあるはず: %v", err)
+	}
+}
+
+// 保管場所の中身が失われた場合と見分けられないので、封が 1 件も無いときは、過去の月の注文用の鍵を残す。
+func TestOrderKeyIsKeptWhenNoEnvelopeIsStored(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	w.at = date(2027, 1, 5)
+
+	d := w.check(90)["order-202612"]
+
+	if d.Drop || !strings.Contains(d.Why, "1 件も無い") {
+		t.Fatalf("封が 1 件も無いのに、注文用の鍵を捨てると決めた: %+v", d)
+	}
+}
+
+func TestFileWithUnreadableMonthIsKeptAndDoesNotStopOtherKeys(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	if err := os.WriteFile(filepath.Join(w.keyDir, "order-202613.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 6, 1)
+
+	got := w.check(90)
+
+	if d := got["order-202613"]; d.Drop || !strings.Contains(d.Why, "読めない") {
+		t.Fatalf("月を読めない名前のファイルを、捨てると決めた: %+v", d)
+	}
+	if !got["ship-202612"].Drop || !got["order-202612"].Drop {
+		t.Fatalf("月を読めない名前のファイルが 1 つあるだけで、ほかの鍵の判断が止まった: %+v", got)
 	}
 }

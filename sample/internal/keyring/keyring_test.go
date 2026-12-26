@@ -347,3 +347,33 @@ func TestShipKeyDue(t *testing.T) {
 		t.Fatal("0 日を受け付けた")
 	}
 }
+
+func TestDestroyedRecordWithoutLineEndStopsUse(t *testing.T) {
+	ring, _, dir := newRing(t, day(2026, 12, 26))
+	name, _, _ := ring.Current(KindOrder)
+	// 形は正しいが、行の終わりが無い (書いている途中で止まった形)。
+	line := `{"key_id":"order-202611","time":"2026-12-01T00:00:00Z"}`
+	if err := os.WriteFile(filepath.Join(dir, destroyedFile), []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ring.PrivateKey(name); !errors.Is(err, ErrCorrupt) {
+		t.Fatalf("行の終わりが無い記録を、そのまま読んだ: %v", err)
+	}
+}
+
+func TestNewKeepsFreshHalfWrittenFiles(t *testing.T) {
+	dir := t.TempDir()
+	fresh := filepath.Join(dir, ".key-456")
+	if err := os.WriteFile(fresh, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := New(dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(fresh); err != nil {
+		t.Fatalf("いま書いている最中かもしれない書きかけを消した: %v", err)
+	}
+}

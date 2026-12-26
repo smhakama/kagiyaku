@@ -87,7 +87,16 @@ func pull(ctx context.Context) error {
 	}
 	result, err := puller.Pull(ctx, outerClient(), store)
 	printPullResult(result)
-	return err
+	return errors.Join(err, refused(result))
+}
+
+// refused は、受けなかった封があるときに、エラーを返す。自動で動かしたときに、成功として見過ごさないため。
+func refused(result puller.Result) error {
+	n := len(result.Invalid) + len(result.Duplicates)
+	if n == 0 { // 守り:受けなかった封があれば失敗で終わる
+		return nil
+	}
+	return fmt.Errorf("受けなかった封がある (%d 件)。上の番号を確かめる", n)
 }
 
 // printPullResult は、取り込みの結果を画面に出す。
@@ -165,6 +174,10 @@ func parseDropArgs(args []string) (days int, yes bool, err error) {
 	if err != nil {
 		return 0, false, fmt.Errorf("日数を読めない: %q", *daysFlag)
 	}
+	// 外向きのサーバーに触る前に断る。
+	if !keyring.ValidDays(days) { // 守り:日数の範囲を先に見る
+		return 0, false, fmt.Errorf("%w: %d (1〜%d)", keyring.ErrBadDays, days, keyring.MaxRetentionDays)
+	}
 	return days, *yesFlag, nil
 }
 
@@ -185,13 +198,13 @@ func dropKeys(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	decisions, pulled, unsure, err := keydrop.Check(ctx, ring, outerClient(), store, days)
+	report, err := keydrop.Check(ctx, ring, outerClient(), store, days)
 	// 調べるときにも封を取り込む。差し替えの兆しなどを、pull と同じ形で出す。
-	printPullResult(pulled)
+	printPullResult(report.Pulled)
 	if err != nil {
 		return err
 	}
-	for _, d := range decisions {
+	for _, d := range report.Decisions {
 		label := "残す"
 		if d.Drop {
 			label = "捨ててよい"
@@ -201,20 +214,25 @@ func dropKeys(ctx context.Context, args []string) error {
 			fmt.Printf("  未発送: %q\n", id)
 		}
 	}
-	if yes {
-		dropped, err := keydrop.Apply(ring, decisions)
-		fmt.Printf("捨てた鍵: %d 個 %v\n", len(dropped), dropped)
-		if err != nil {
-			return err
-		}
+	return finishDrop(os.Stdout, yes, report.Unsure, func() ([]string, error) { return keydrop.Apply(ring, report.Decisions) })
+}
+
+// finishDrop は、-yes のときだけ鍵を捨て、結果を出す。
+// 捨てる処理の失敗と、確かめられなかったことは、どちらも失敗として返す (片方だけにしない)。
+func finishDrop(out io.Writer, yes bool, unsure error, apply func() ([]string, error)) error {
+	var applyErr error
+	if yes { // 守り:-yes が無ければ捨てない
+		var dropped []string
+		dropped, applyErr = apply()
+		fmt.Fprintf(out, "捨てた鍵: %d 個 %v\n", len(dropped), dropped)
 	} else {
-		fmt.Println("鍵は捨てていない。捨てるときは -yes と -days を付ける (戻せない)。")
+		fmt.Fprintln(out, "鍵は捨てていない。捨てるときは -yes と -days を付ける (戻せない)。")
 	}
 	// 切り替えか取り込みが途中で失敗していたら、成功として終わらない。
 	if unsure != nil {
-		return fmt.Errorf("鍵の切り替えか封の取り込みを、確かめられなかった。注文用の鍵は残した: %w", unsure)
+		unsure = fmt.Errorf("鍵の切り替えか封の取り込みを、確かめられなかった。注文用の鍵は残した: %w", unsure)
 	}
-	return nil
+	return errors.Join(applyErr, unsure)
 }
 
 func setStatus(ctx context.Context, args []string) error {

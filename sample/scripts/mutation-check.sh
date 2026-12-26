@@ -68,6 +68,14 @@ MUTATIONS=(
   "余った引数|cmd/inner/main.go|if|"
   "捨てるときは日数を明示|cmd/inner/main.go|if|"
   "消し残した鍵|internal/keydrop/keydrop.go|if|"
+  "今月の鍵の封だけ数えない|internal/keydrop/keydrop.go|sed|s/p.Envelope.KeyID != current {/p.Envelope.KeyID != current \|\| true {/"
+  "封が 1 件も無ければ捨てない|internal/keydrop/keydrop.go|if|"
+  "名前を読めない鍵は残す|internal/keydrop/keydrop.go|sed|s/); err != nil { \/\/ 守り:名前を読めない鍵は残す/); false \&\& err != nil { \/\/ 守り:名前を読めない鍵は残す/"
+  "日数の範囲を先に見る|cmd/inner/main.go|if|"
+  "-yes が無ければ捨てない|cmd/inner/main.go|sed|s/if yes { \/\/ 守り:-yes が無ければ捨てない/if true {/"
+  "受けなかった封があれば失敗で終わる|cmd/inner/main.go|sed|s/if n == 0 { \/\/ 守り:受けなかった封/if true { \/\/ 守り:受けなかった封/"
+  "新しい書きかけは消さない|internal/keyring/keyring.go|if|"
+  "捨てた記録の行の終わり|internal/keyring/keyring.go|sed|s/ || !bytes.HasSuffix(line/ || false \&\& !bytes.HasSuffix(line/"
   "form の送信を止める|internal/outer/outer.go|sed|s# form-action 'none';##"
 )
 

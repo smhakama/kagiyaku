@@ -37,11 +37,21 @@ func Rotate(ctx context.Context, ring *keyring.Ring, client *puller.OuterClient)
 	return name, client.PublishKey(ctx, name, pub)
 }
 
+// Report は、Check の結果。
+type Report struct {
+	Decisions []Decision
+	// Pulled は、調べるときに行った取り込みの結果 (呼ぶ側が人に見せる)。
+	Pulled puller.Result
+	// Unsure は、確かめられなかったこと。nil でなければ、過去の月の注文用の鍵は残してある (呼ぶ側が人に知らせる)。
+	Unsure error
+}
+
 // collect は、前の月までの鍵の封が、外向きのサーバーに残っていないことを確かめる。取り込みの結果も返す。
 // 先に今月の鍵へ切り替えるので、確かめた後に、前の月の鍵の封が新しく入ることは、ふつうは無い
 // (遅れて届いた切り替えが公開鍵を戻す場合は別。sample/README.md の「弱い所」)。
 func collect(ctx context.Context, ring *keyring.Ring, client *puller.OuterClient, store *innerstore.Store) (puller.Result, error) {
-	if _, err := Rotate(ctx, ring, client); err != nil {
+	current, err := Rotate(ctx, ring, client)
+	if err != nil {
 		return puller.Result{}, err
 	}
 	result, err := puller.Pull(ctx, client, store)
@@ -59,39 +69,65 @@ func collect(ctx context.Context, ring *keyring.Ring, client *puller.OuterClient
 	if err != nil {
 		return result, err
 	}
-	if len(pending) > 0 { // 守り:外向きに残った封
-		return result, fmt.Errorf("keydrop: 外向きのサーバーに、取り込めない封が残っている (%d 件以上)", len(pending))
+	// 取り込みの後に届いた、今月の鍵の封は数えない。前の月の鍵を捨ててよいかには関わらない。
+	left := 0
+	for _, p := range pending {
+		if p.Envelope == nil || p.Envelope.KeyID != current { // 守り:今月の鍵の封だけ数えない
+			left++
+		}
+	}
+	if left > 0 { // 守り:外向きに残った封
+		return result, fmt.Errorf("keydrop: 外向きのサーバーに、取り込めない封が残っている (%d 件以上)", left)
 	}
 	return result, nil
 }
 
-// Check は、置いてある鍵の 1 つずつについて、捨ててよいかを決める。鍵は捨てない。
-// 注文用の鍵を調べるために、今月の鍵への切り替えと、封の取り込みは行う。取り込みの結果も返す (呼ぶ側が人に見せる)。
-// 外向きのサーバーに届かないときなど、確かめられなかったことがあっても、発送用の鍵の判断は返す。
-// 確かめられなかったことは、3 つ目の値で返す (呼ぶ側が人に知らせる)。
-func Check(ctx context.Context, ring *keyring.Ring, client *puller.OuterClient, store *innerstore.Store, days int) ([]Decision, puller.Result, error, error) {
-	if !keyring.ValidDays(days) {
-		return nil, puller.Result{}, nil, keyring.ErrBadDays
+// stored は、保管してある封を、封をした鍵の名前ごとに返す。2 つ目の値は、封が 1 件も無いかどうか。
+// 読む前に、保管場所を書き切る。前の回が封の置き換えを書き切れずに止まっていても、書き切った封だけを根拠にするため。
+func stored(store *innerstore.Store) (map[string][]string, bool, error) {
+	if err := store.Sync(); err != nil {
+		return nil, false, err
 	}
-	pulled, collectErr := collect(ctx, ring, client, store)
-	byKey, storeErr := store.OrdersByKey()
-	unsure := errors.Join(collectErr, storeErr)
-	names, err := ring.Names()
-	if err != nil {
-		return nil, pulled, unsure, err
-	}
-	decisions := make([]Decision, 0, len(names))
-	for _, name := range names {
-		d, err := decide(ring, name, days, byKey[name], unsure)
-		if err != nil {
-			return nil, pulled, unsure, err
-		}
-		decisions = append(decisions, d)
-	}
-	return decisions, pulled, unsure, nil
+	byKey, err := store.OrdersByKey()
+	return byKey, len(byKey) == 0, err
 }
 
-func decide(ring *keyring.Ring, name string, days int, unshipped []string, unsure error) (Decision, error) {
+// Check は、置いてある鍵の 1 つずつについて、捨ててよいかを決める。鍵は捨てない。
+// 注文用の鍵を調べるために、今月の鍵への切り替えと、封の取り込みは行う。
+// 外向きのサーバーに届かないときなど、確かめられなかったことがあっても、発送用の鍵の判断は返す。
+func Check(ctx context.Context, ring *keyring.Ring, client *puller.OuterClient, store *innerstore.Store, days int) (Report, error) {
+	if !keyring.ValidDays(days) {
+		return Report{}, keyring.ErrBadDays
+	}
+	pulled, collectErr := collect(ctx, ring, client, store)
+	byKey, empty, storeErr := stored(store)
+	report := Report{Pulled: pulled, Unsure: errors.Join(collectErr, storeErr)}
+	names, err := ring.Names()
+	if err != nil {
+		return report, err
+	}
+	for _, name := range names {
+		d, err := decide(ring, name, days, orders{unshipped: byKey[name], storeEmpty: empty, unsure: report.Unsure})
+		if err != nil {
+			return report, fmt.Errorf("keydrop: 鍵 %q を調べられない: %w", name, err)
+		}
+		report.Decisions = append(report.Decisions, d)
+	}
+	return report, nil
+}
+
+// orders は、注文用の鍵を捨ててよいかを決める材料。
+type orders struct {
+	unshipped  []string
+	storeEmpty bool
+	unsure     error
+}
+
+func decide(ring *keyring.Ring, name string, days int, o orders) (Decision, error) {
+	// 月が正しくない名前のファイル (人が置いたもの) は、残す。ほかの鍵の判断は止めない。
+	if _, _, err := keyring.Parse(name, ring.Now().Location()); err != nil { // 守り:名前を読めない鍵は残す
+		return Decision{Name: name, Why: "鍵の名前の月を読めない"}, nil
+	}
 	gone, err := ring.IsDestroyed(name)
 	if err != nil {
 		return Decision{}, err
@@ -103,7 +139,7 @@ func decide(ring *keyring.Ring, name string, days int, unshipped []string, unsur
 	if keyring.IsShipKey(name) {
 		return decideShip(ring, name, days)
 	}
-	return decideOrder(ring, name, unshipped, unsure)
+	return decideOrder(ring, name, o)
 }
 
 func decideShip(ring *keyring.Ring, name string, days int) (Decision, error) {
@@ -117,7 +153,7 @@ func decideShip(ring *keyring.Ring, name string, days int) (Decision, error) {
 	return Decision{Name: name, Drop: true, Why: fmt.Sprintf("発送の月の末日から %d 日が過ぎた", days)}, nil
 }
 
-func decideOrder(ring *keyring.Ring, name string, unshipped []string, orderErr error) (Decision, error) {
+func decideOrder(ring *keyring.Ring, name string, o orders) (Decision, error) {
 	past, err := keyring.IsPast(name, ring.Now())
 	if err != nil {
 		return Decision{}, err
@@ -125,11 +161,15 @@ func decideOrder(ring *keyring.Ring, name string, unshipped []string, orderErr e
 	if !past {
 		return Decision{Name: name, Why: "今月か先の月の鍵"}, nil
 	}
-	if orderErr != nil { // 守り:確かめられなければ捨てない
-		return Decision{Name: name, Why: "未発送の注文が無いことを確かめられない: " + orderErr.Error()}, nil
+	if o.unsure != nil { // 守り:確かめられなければ捨てない
+		return Decision{Name: name, Why: "未発送の注文が無いことを確かめられない: " + o.unsure.Error()}, nil
 	}
-	if len(unshipped) > 0 { // 守り:未発送の注文
-		return Decision{Name: name, Why: "未発送の注文がある", Orders: unshipped}, nil
+	if len(o.unshipped) > 0 { // 守り:未発送の注文
+		return Decision{Name: name, Why: "未発送の注文がある", Orders: o.unshipped}, nil
+	}
+	// 封が 1 件も無いのは、保管場所の中身が失われた場合と見分けられない。発送済みの封は、発送用の鍵の封として残るはずである。
+	if o.storeEmpty { // 守り:封が 1 件も無ければ捨てない
+		return Decision{Name: name, Why: "保管してある封が 1 件も無い。保管場所を確かめる"}, nil
 	}
 	return Decision{Name: name, Drop: true, Why: "その月の注文がすべて発送された"}, nil
 }
