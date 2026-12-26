@@ -1,6 +1,6 @@
 # 設計の骨組み
 
-- 位置づけ: **検討中の設計。** 専門家の点検を受けていない。試作は、注文 1 件の流れの見本だけ (`sample/`、[ADR-013](../decisions/ADR-013-sample-go-hpke.md))。性能の実測はしていない。このまま本番のシステムに使わないこと。
+- 位置づけ: **検討中の設計。** 専門家の点検を受けていない。試作は、注文 1 件の流れと、配送の鍵を捨てる流れの見本だけ (`sample/`、[ADR-013](../decisions/ADR-013-sample-go-hpke.md)・[ADR-015](../decisions/ADR-015-sample-key-lifecycle.md))。性能の実測はしていない。このまま本番のシステムに使わないこと。
 - 状態: 骨組みとしてユーザーの OK が出た (2026-12-25、[ADR-011](../decisions/ADR-011-skeleton-approved.md))。§8 の未決の点は含まない。
 - この文書は、ADR で決まったことを 1 つの流れにまとめたものである。理由と経緯は各 ADR にある (§9)。
 - 仕組みの詳しい案と弱い所 = [inner-defense.md](../research/inner-defense.md)・
