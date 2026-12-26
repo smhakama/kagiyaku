@@ -1,0 +1,205 @@
+package innerstore
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"sealedcheckout.example/sample/internal/envelope"
+)
+
+func sealed(t *testing.T, orderID, plaintext string) envelope.Envelope {
+	t.Helper()
+	_, pub, err := envelope.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := envelope.Seal(pub, envelope.PurposeShipping, "k1", orderID, []byte(plaintext))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return env
+}
+
+func TestPutThenGetReturnsSameEnvelope(t *testing.T) {
+	s, _ := New(t.TempDir())
+	env := sealed(t, "order-0001-abcd", "x")
+
+	if err := s.Put(env); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Get("order-0001-abcd")
+
+	if err != nil || got != env {
+		t.Fatalf("保管した封が戻らない: %v", err)
+	}
+}
+
+func TestPutRefusesSecondEnvelopeForSameOrderAndKeepsFirst(t *testing.T) {
+	s, _ := New(t.TempDir())
+	first := sealed(t, "order-0001-abcd", "first")
+	second := sealed(t, "order-0001-abcd", "second")
+	if err := s.Put(first); err != nil {
+		t.Fatal(err)
+	}
+
+	err := s.Put(second)
+
+	if !errors.Is(err, ErrDuplicate) {
+		t.Fatalf("同じ注文の番号の封を 2 度受けた: %v", err)
+	}
+	if got, _ := s.Get("order-0001-abcd"); got != first {
+		t.Fatal("前の封が書き換えられた")
+	}
+}
+
+func TestStoredFileDoesNotContainPlaintext(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := New(dir)
+	if err := s.Put(sealed(t, "order-0001-abcd", "tokyo-secret-address-12345")); err != nil {
+		t.Fatal(err)
+	}
+
+	raw, err := os.ReadFile(filepath.Join(dir, "order-0001-abcd.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored envelope.Envelope
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := base64.StdEncoding.DecodeString(stored.Sealed)
+
+	if err != nil || len(decoded) == 0 {
+		t.Fatalf("試験の前提が成り立っていない: 封を base64 から戻せない: %v", err)
+	}
+	// 封は base64 で入っているので、戻した中身も調べる。
+	if strings.Contains(string(raw), "tokyo-secret-address") || strings.Contains(string(decoded), "tokyo-secret-address") {
+		t.Fatal("内側の保管場所に平文がある")
+	}
+}
+
+func TestGetUnknownOrPathLikeOrderIsNotFound(t *testing.T) {
+	root := t.TempDir()
+	s, _ := New(filepath.Join(root, "store"))
+	// 保管場所の外に、読める形のファイルを実際に置く。番号の形の確かめが無ければ、これを読んでしまう。
+	outside, _ := json.Marshal(sealed(t, "order-0001-abcd", "x"))
+	if err := os.WriteFile(filepath.Join(root, "outside-file.json"), outside, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"order-9999-zzzz", "../outside-file", ""} {
+		if _, err := s.Get(id); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("%q: 見つからないはず: %v", id, err)
+		}
+	}
+}
+
+func TestPutLeavesNoTemporaryFiles(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := New(dir)
+	if err := s.Put(sealed(t, "order-0001-abcd", "x")); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Put(sealed(t, "order-0001-abcd", "second"))
+
+	entries, err := os.ReadDir(dir)
+
+	if err != nil || len(entries) != 1 || entries[0].Name() != "order-0001-abcd.json" {
+		t.Fatalf("保管場所に、封のほかのファイルが残っている: %v %v", entries, err)
+	}
+}
+
+func TestPutRejectsInvalidEnvelope(t *testing.T) {
+	s, _ := New(t.TempDir())
+	bad := sealed(t, "order-0001-abcd", "x")
+	bad.OrderID = "../escape"
+
+	if err := s.Put(bad); err == nil {
+		t.Fatal("形の正しくない封を保管した")
+	}
+}
+
+func TestGetReportsUnreadableFile(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := New(dir)
+	if err := os.WriteFile(filepath.Join(dir, "order-0001-abcd.json"), []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := s.Get("order-0001-abcd")
+
+	if err == nil || errors.Is(err, ErrNotFound) {
+		t.Fatalf("壊れたファイルを、無いものとして扱った: %v", err)
+	}
+}
+
+func TestNewFailsWhenDirCannotBeCreated(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := New(filepath.Join(blocker, "sub")); err == nil {
+		t.Fatal("作れない場所なのに、エラーにならない")
+	}
+}
+
+func TestPutFailsWhenStoreDirIsGone(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "store")
+	s, _ := New(dir)
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+
+	err := s.Put(sealed(t, "order-0001-abcd", "x"))
+
+	if err == nil || errors.Is(err, ErrDuplicate) {
+		t.Fatalf("置き場が無いのに、保管できたか、2 度目として扱った: %v", err)
+	}
+}
+
+// 保管してあるファイルが JSON としては読めても、封の形でなければ、封として返さない。
+func TestGetRejectsStoredFileThatIsNotAnEnvelope(t *testing.T) {
+	other := sealed(t, "order-0002-abcd", "x")
+	otherRaw, _ := json.Marshal(other)
+	cases := map[string]string{
+		"空の入れ物":  "{}",
+		"null":   "null",
+		"別の注文の封": string(otherRaw),
+	}
+	for name, content := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			s, _ := New(dir)
+			if err := os.WriteFile(filepath.Join(dir, "order-0001-abcd.json"), []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			_, err := s.Get("order-0001-abcd")
+
+			if !errors.Is(err, ErrCorrupt) {
+				t.Fatalf("封の形でないファイルを、封として返した: %v", err)
+			}
+		})
+	}
+}
+
+func TestNewRemovesLeftoverIncomingFiles(t *testing.T) {
+	dir := t.TempDir()
+	leftover := filepath.Join(dir, ".incoming-123")
+	if err := os.WriteFile(leftover, []byte("half"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := New(dir); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(leftover); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("書きかけが残っている: %v", err)
+	}
+}

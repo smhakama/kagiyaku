@@ -1,0 +1,6 @@
+body { font-family: sans-serif; margin: 1.5rem; line-height: 1.6; }
+main { max-width: 36rem; }
+fieldset { margin-bottom: 1rem; }
+label { display: block; margin: 0.4rem 0; }
+input { width: 100%; box-sizing: border-box; padding: 0.3rem; }
+.notice { background: #fff3cd; padding: 0.5rem; }
