@@ -69,6 +69,10 @@ func newWorld(t *testing.T, at time.Time) *world {
 	if w.store, err = innerstore.New(w.envDir); err != nil {
 		t.Fatal(err)
 	}
+	// 本物の命令と同じに、鍵を作る前に、保管場所の目印を置く。
+	if _, err := w.store.Since(w.now()); err != nil {
+		t.Fatal(err)
+	}
 	l, err := ledger.Open(filepath.Join(t.TempDir(), "ledger.jsonl"), 100, w.now)
 	if err != nil {
 		t.Fatal(err)
@@ -135,6 +139,27 @@ func (w *world) order() string {
 	return id
 }
 
+// sendUntakable は、内側が「形が正しくない」と断る封の注文を、外向きのサーバーに置く。
+func (w *world) sendUntakable(key outer.PublicKey) {
+	w.t.Helper()
+	id, code := w.send(key)
+	if code != http.StatusCreated {
+		w.t.Fatalf("注文を送れない: %d", code)
+	}
+	path := filepath.Join(w.outerDB, "orders", id+".json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	broken := strings.Replace(string(raw), `"v":1`, `"v":9`, 1)
+	if broken == string(raw) {
+		w.t.Fatal("前提が成り立たない: 封を壊せていない")
+	}
+	if err := os.WriteFile(path, []byte(broken), 0o600); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
 func (w *world) pull() {
 	w.t.Helper()
 	if _, err := puller.Pull(context.Background(), w.client, w.store); err != nil {
@@ -155,11 +180,12 @@ func (w *world) ship(id string) {
 
 func (w *world) check(days int) map[string]Decision {
 	w.t.Helper()
-	list, pulled, unsure, err := Check(context.Background(), w.ring, w.client, w.store, days)
+	report, err := Check(context.Background(), w.ring, w.client, w.store, days)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	w.pulled, w.unsure = pulled, unsure
+	list := report.Decisions
+	w.pulled, w.unsure = report.Pulled, report.Unsure
 	got := map[string]Decision{}
 	for _, d := range list {
 		got[d.Name] = d
@@ -169,11 +195,12 @@ func (w *world) check(days int) map[string]Decision {
 
 func (w *world) drop(days int) []string {
 	w.t.Helper()
-	list, pulled, unsure, err := Check(context.Background(), w.ring, w.client, w.store, days)
+	report, err := Check(context.Background(), w.ring, w.client, w.store, days)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	w.pulled, w.unsure = pulled, unsure
+	list := report.Decisions
+	w.pulled, w.unsure = report.Pulled, report.Unsure
 	dropped, err := Apply(w.ring, list)
 	if err != nil {
 		w.t.Fatal(err)
@@ -394,8 +421,13 @@ func TestOrderKeyIsKeptWhenStoredEnvelopeIsUnreadable(t *testing.T) {
 	}
 	w.at = date(2027, 1, 5)
 
-	if d := w.check(90)["order-202612"]; d.Drop || d.Name == "" {
+	d := w.check(90)["order-202612"]
+
+	if d.Drop || d.Name == "" {
 		t.Fatalf("読めない封があるのに捨てると決めた: %+v", d)
+	}
+	if w.unsure == nil || !strings.Contains(d.Why, "確かめられない") {
+		t.Fatalf("読めない封があることを、呼ぶ側に返していない: unsure=%v why=%q", w.unsure, d.Why)
 	}
 }
 
@@ -403,7 +435,7 @@ func TestOrderKeyIsKeptWhenStoredEnvelopeIsUnreadable(t *testing.T) {
 func TestCheckRejectsBadDaysWithoutShipKeys(t *testing.T) {
 	w := newWorld(t, date(2026, 12, 20))
 	for _, days := range []int{0, -1, keyring.MaxRetentionDays + 1} {
-		if _, _, _, err := Check(context.Background(), w.ring, w.client, w.store, days); !errors.Is(err, keyring.ErrBadDays) {
+		if _, err := Check(context.Background(), w.ring, w.client, w.store, days); !errors.Is(err, keyring.ErrBadDays) {
 			t.Fatalf("%d 日を受け付けた: %v", days, err)
 		}
 	}
@@ -450,7 +482,260 @@ func TestCheckAloneDropsNothingAndRejectsBadDays(t *testing.T) {
 			t.Fatalf("調べただけなのに鍵が使えない: %v", err)
 		}
 	}
-	if _, _, _, err := Check(context.Background(), w.ring, w.client, w.store, 0); !errors.Is(err, keyring.ErrBadDays) {
+	if _, err := Check(context.Background(), w.ring, w.client, w.store, 0); !errors.Is(err, keyring.ErrBadDays) {
 		t.Fatalf("0 日を受け付けた: %v", err)
+	}
+}
+
+// afterUnreadable は、外向きのサーバーが「読めない注文の数」を返した直後に、1 度だけ hook を動かす。
+// 取り込みが終わってから、残りの封を数えるまでの間に、注文が届く場面を作る。
+type afterUnreadable struct {
+	hook func()
+	done bool
+}
+
+func (a *afterUnreadable) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err == nil && !a.done && req.URL.Path == "/inner/unreadable" {
+		a.done = true
+		a.hook()
+	}
+	return resp, err
+}
+
+func TestOrderArrivingDuringCheckDoesNotKeepLastMonthKey(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	w.at = date(2027, 1, 5)
+	var late string
+	hook := &afterUnreadable{hook: func() { late = w.order() }}
+	w.client.HTTP = &http.Client{Transport: hook}
+
+	d := w.check(90)["order-202612"]
+
+	if !hook.done || late == "" {
+		t.Fatal("前提: 調べている最中に注文が届いていない")
+	}
+	if !d.Drop || w.unsure != nil {
+		t.Fatalf("今月の鍵の注文が届いただけで、前の月の鍵を残した: %+v unsure=%v", d, w.unsure)
+	}
+	if _, err := w.store.Get(late); !errors.Is(err, innerstore.ErrNotFound) {
+		t.Fatalf("前提: 届いた注文は、まだ外向きにあるはず: %v", err)
+	}
+}
+
+// loseStore は、封の保管場所の中身 (目印を含む) が失われ、空の保管場所が作り直された場面を作る。
+func (w *world) loseStore() {
+	w.t.Helper()
+	if err := os.RemoveAll(w.envDir); err != nil {
+		w.t.Fatal(err)
+	}
+	store, err := innerstore.New(w.envDir)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	if _, err := store.Since(w.now()); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// 保管場所が失われて作り直されると、失われた封の注文が未発送だったかは分からない。
+// その後に今月の注文を取り込んで発送しても、前の月の注文用の鍵は捨てない。
+func TestOrderKeyIsKeptWhenStoreWasRemadeAfterKey(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	w.order()
+	w.pull()
+	w.at = date(2027, 1, 5)
+	w.loseStore()
+	w.rotate()
+	id := w.order()
+	w.pull()
+	w.ship(id)
+
+	d := w.check(90)["order-202612"]
+
+	if w.unsure != nil {
+		t.Fatalf("前提: ほかの理由で残していないこと: %v", w.unsure)
+	}
+	if d.Drop || !strings.Contains(d.Why, "保管場所") {
+		t.Fatalf("保管場所が作り直された後に、前の月の注文用の鍵を捨てると決めた: %+v", d)
+	}
+	// 作り直した後に作った鍵は、次の月には捨てられる。
+	w.at = date(2027, 2, 5)
+	if d := w.check(90)["order-202701"]; !d.Drop {
+		t.Fatalf("作り直した後の鍵まで残した: %+v", d)
+	}
+}
+
+// 目印の無い保管場所 (目印を置く前の版で作ったものなど) は、いつからあるか分からない。調べた時を始まりにする。
+func TestOrderKeyIsKeptWhenStoreHasNoSinceMark(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	if err := os.Remove(filepath.Join(w.envDir, ".since")); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 1, 5)
+
+	d := w.check(90)["order-202612"]
+
+	if d.Drop || w.unsure != nil || !strings.Contains(d.Why, "保管場所") {
+		t.Fatalf("目印が無いのに、前の月の注文用の鍵を捨てると決めたか、理由が違う: %+v unsure=%v", d, w.unsure)
+	}
+}
+
+// 作った時刻の書いていない鍵は、保管場所より前からあるかを確かめられない。
+func TestOrderKeyWithoutCreatedTimeIsKept(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	path := filepath.Join(w.keyDir, "order-202612.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var key map[string]string
+	if err := json.Unmarshal(raw, &key); err != nil || key["created"] == "" {
+		t.Fatalf("前提: 鍵に作った時刻が書いてある: %v %v", key, err)
+	}
+	delete(key, "created")
+	raw, _ = json.Marshal(key)
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 1, 5)
+
+	d := w.check(90)["order-202612"]
+
+	if d.Drop || w.unsure != nil || !strings.Contains(d.Why, "作った時刻") {
+		t.Fatalf("作った時刻の無い鍵を捨てると決めたか、理由が違う: %+v unsure=%v", d, w.unsure)
+	}
+}
+
+// 壊れた目印は、確かめられないこととして返す。
+func TestBrokenSinceMarkIsReportedAsUnsure(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	if err := os.WriteFile(filepath.Join(w.envDir, ".since"), []byte("いつか\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 1, 5)
+
+	d := w.check(90)["order-202612"]
+
+	if d.Drop || w.unsure == nil {
+		t.Fatalf("目印を読めないのに、捨てると決めたか、知らせていない: %+v unsure=%v", d, w.unsure)
+	}
+}
+
+func TestFileWithUnreadableMonthIsKeptAndDoesNotStopOtherKeys(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	if err := os.WriteFile(filepath.Join(w.keyDir, "order-202613.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 6, 1)
+
+	got := w.check(90)
+
+	if d := got["order-202613"]; d.Drop || !strings.Contains(d.Why, "読めない") {
+		t.Fatalf("月を読めない名前のファイルを、捨てると決めた: %+v", d)
+	}
+	if !got["ship-202612"].Drop || !got["order-202612"].Drop {
+		t.Fatalf("月を読めない名前のファイルが 1 つあるだけで、ほかの鍵の判断が止まった: %+v", got)
+	}
+}
+
+// 調べている間に月が変わっても、この回に公開した鍵は捨てない。その鍵の封が、取り込みの後に届いているかもしれない。
+func TestKeyPublishedInThisRunIsKeptWhenMonthChangesDuringCheck(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 31))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	var late string
+	hook := &afterUnreadable{hook: func() {
+		late = w.order()
+		w.at = date(2027, 1, 1)
+	}}
+	w.client.HTTP = &http.Client{Transport: hook}
+
+	d := w.check(90)["order-202612"]
+
+	if late == "" || w.publicKey().KeyID != "order-202612" {
+		t.Fatal("前提: 公開中の鍵の注文が、取り込みの後に届いていない")
+	}
+	if d.Drop {
+		t.Fatalf("月が変わったので、公開中の鍵を捨てると決めた: %+v", d)
+	}
+}
+
+// 一覧が 1 ページ埋まっていると、その後ろに前の月の鍵の封があっても見えない。
+func TestOrderKeyIsKeptWhenPendingListIsFull(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	w.at = date(2027, 1, 5)
+	w.rotate()
+	key := w.publicKey()
+	// 内側が受けない封 (版の番号が違う) を、今月の鍵で 1 ページ分ためる。
+	for i := 0; i < outerPage; i++ {
+		w.sendUntakable(key)
+	}
+
+	d := w.check(90)["order-202612"]
+
+	if len(w.pulled.Invalid) < outerPage {
+		t.Fatalf("前提: 取り込めない封が 1 ページ分たまっていない: %d 件", len(w.pulled.Invalid))
+	}
+	if d.Drop || w.unsure == nil {
+		t.Fatalf("一覧が埋まっているのに、前の月の鍵を捨てると決めた: %+v unsure=%v", d, w.unsure)
+	}
+}
+
+// 途中で止まっても、それまでに確かめられなかったことは、呼ぶ側に返す。
+func TestCheckKeepsUnsureWhenItFailsHalfway(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	w.server.Close()
+	if err := os.WriteFile(filepath.Join(w.keyDir, "destroyed.jsonl"), []byte("{broken\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := Check(context.Background(), w.ring, w.client, w.store, 90)
+
+	if err == nil || report.Unsure == nil {
+		t.Fatalf("途中で止まったときに、確かめられなかったことを落とした: err=%v unsure=%v", err, report.Unsure)
+	}
+}
+
+// 目印の無い保管場所で、今月の鍵もまだ無いときは、鍵を作る前に目印を置く。
+func TestCheckPutsSinceMarkBeforeMakingThisMonthKey(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	if err := os.Remove(filepath.Join(w.envDir, ".since")); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 1, 5)
+	// 鍵を作った後、保管してある封を読む前に、時計を進める。目印を後で置く作りなら、目印が鍵より後になる。
+	hook := &afterUnreadable{hook: func() { w.at = w.at.Add(time.Minute) }}
+	w.client.HTTP = &http.Client{Transport: hook}
+	w.check(90)
+	if !hook.done {
+		t.Fatal("前提: 調べている間に時計を進めていない")
+	}
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	w.at = date(2027, 2, 5)
+
+	if d := w.check(90)["order-202701"]; !d.Drop {
+		t.Fatalf("調べる命令が作った今月の鍵が、捨てられなくなった: %+v", d)
 	}
 }

@@ -347,3 +347,70 @@ func TestShipKeyDue(t *testing.T) {
 		t.Fatal("0 日を受け付けた")
 	}
 }
+
+func TestDestroyedRecordWithoutLineEndStopsUse(t *testing.T) {
+	ring, _, dir := newRing(t, day(2026, 12, 26))
+	name, _, _ := ring.Current(KindOrder)
+	// 形は正しいが、行の終わりが無い (書いている途中で止まった形)。
+	line := `{"key_id":"order-202611","time":"2026-12-01T00:00:00Z"}`
+	if err := os.WriteFile(filepath.Join(dir, destroyedFile), []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ring.PrivateKey(name); !errors.Is(err, ErrCorrupt) {
+		t.Fatalf("行の終わりが無い記録を、そのまま読んだ: %v", err)
+	}
+}
+
+func TestNewKeepsFreshHalfWrittenFiles(t *testing.T) {
+	dir := t.TempDir()
+	fresh := filepath.Join(dir, ".key-456")
+	if err := os.WriteFile(fresh, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := New(dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(fresh); err != nil {
+		t.Fatalf("いま書いている最中かもしれない書きかけを消した: %v", err)
+	}
+}
+
+func TestNewFailsWhenFirstStageLayoutCannotBeChecked(t *testing.T) {
+	dir := t.TempDir()
+	loop := filepath.Join(dir, "current.json")
+	// 自分自身を指すリンクは、たどれない (「無い」とは違う失敗になる)。
+	if err := os.Symlink(loop, loop); err != nil {
+		t.Skipf("リンクを作れない: %v", err)
+	}
+
+	_, err := New(dir, time.Now)
+
+	if err == nil || errors.Is(err, ErrOldLayout) {
+		t.Fatalf("第 1 段の鍵が残っていないかを調べられないのに始めたか、理由が違う: %v", err)
+	}
+}
+
+func TestCreatedReturnsTimeKeyWasMade(t *testing.T) {
+	ring, clock, dir := newRing(t, day(2026, 12, 26))
+	name, _, _ := ring.Current(KindOrder)
+	clock.t = day(2027, 1, 5)
+
+	created, err := ring.Created(name)
+
+	if err != nil || !created.Equal(day(2026, 12, 26)) {
+		t.Fatalf("鍵を作った時刻が違う: %v %v", created, err)
+	}
+	if _, err := ring.Created("order-202611"); !errors.Is(err, ErrNoKey) {
+		t.Fatalf("無い鍵の時刻を返した: %v", err)
+	}
+	old := filepath.Join(dir, "order-202610.json")
+	if err := os.WriteFile(old, []byte(`{"key_id":"order-202610","private_key":"x"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ring.Created("order-202610"); !errors.Is(err, ErrCorrupt) {
+		t.Fatalf("作った時刻の無い鍵の時刻を返した: %v", err)
+	}
+}

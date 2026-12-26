@@ -124,7 +124,7 @@ DROP="$(bin/inner drop-keys -yes -days 90)" || fail "鍵を調べられない"
 [ "$(find "$ROOT/inner/keys" -name '*-*.json' | wc -l)" = 2 ] || fail "今月の鍵を捨てた"
 ok "今月の鍵は、捨てる命令を出しても残った"
 
-# 封の保管場所が無いときは、「封が 1 件も無い」と読まずに断る。保管場所も作らない。
+# 封の保管場所が無いときは、断る。保管場所も作らない。
 mv "$ROOT/inner/envelopes" "$ROOT/inner/envelopes.away"
 if bin/inner drop-keys -yes -days 90 >/dev/null 2>"$ROOT/nostore.err"; then fail "封の保管場所が無いのに、捨てる命令が通った"; fi
 grep -q "保管場所が無い" "$ROOT/nostore.err" || fail "断った理由が、保管場所ではない: $(cat "$ROOT/nostore.err")"

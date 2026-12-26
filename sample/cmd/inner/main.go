@@ -63,11 +63,26 @@ func outerClient() *puller.OuterClient {
 	return puller.NewOuterClient(requireEnv("SC_OUTER_URL"), requireEnv("SC_INNER_TOKEN"))
 }
 
+// openStore は、封の保管場所を開く。初めてなら作り、いつから使っているかの目印を置く。
 func openStore() (*innerstore.Store, error) {
-	return innerstore.New(filepath.Join(dataDir(), "envelopes"))
+	store, err := innerstore.New(filepath.Join(dataDir(), "envelopes"))
+	if err != nil {
+		return nil, err
+	}
+	// 目印は、鍵を捨てる判断にしか使わない。読めなくても、取り込み・開封・発送は止めない (drop-keys は、注文用の鍵を残す)。
+	if _, err := store.Since(time.Now()); errors.Is(err, innerstore.ErrBadMark) {
+		fmt.Fprintf(os.Stderr, "注意: %v。注文用の鍵は捨てられない。目印 (envelopes/.since) を確かめる\n", err)
+	} else if err != nil {
+		return nil, err
+	}
+	return store, nil
 }
 
 func rotate(ctx context.Context) error {
+	// 鍵を作る前に、封の保管場所を用意する。保管場所が鍵より後にできると、その鍵は捨てられなくなる。
+	if _, err := openStore(); err != nil { // 守り:鍵を作る前に保管場所を用意する
+		return err
+	}
 	ring, err := openRing()
 	if err != nil {
 		return err
@@ -87,7 +102,16 @@ func pull(ctx context.Context) error {
 	}
 	result, err := puller.Pull(ctx, outerClient(), store)
 	printPullResult(result)
-	return err
+	return errors.Join(err, refused(result))
+}
+
+// refused は、受けなかった封があるときに、エラーを返す。自動で動かしたときに、成功として見過ごさないため。
+func refused(result puller.Result) error {
+	n := len(result.Invalid) + len(result.Duplicates)
+	if n == 0 { // 守り:受けなかった封があれば失敗で終わる
+		return nil
+	}
+	return fmt.Errorf("受けなかった封がある (%d 件)。上の番号を確かめる", n)
 }
 
 // printPullResult は、取り込みの結果を画面に出す。
@@ -165,6 +189,10 @@ func parseDropArgs(args []string) (days int, yes bool, err error) {
 	if err != nil {
 		return 0, false, fmt.Errorf("日数を読めない: %q", *daysFlag)
 	}
+	// 外向きのサーバーに触る前に断る。
+	if !keyring.ValidDays(days) { // 守り:日数の範囲を先に見る
+		return 0, false, fmt.Errorf("%w: %d (1〜%d)", keyring.ErrBadDays, days, keyring.MaxRetentionDays)
+	}
 	return days, *yesFlag, nil
 }
 
@@ -177,7 +205,7 @@ func dropKeys(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	// 保管場所は作らない。無いことを「封が 1 件も無い」と読んで、鍵を捨てないため。
+	// 保管場所は作らない。無いときは、失われたのかもしれないので、断って人に確かめさせる。
 	store, err := innerstore.Open(filepath.Join(dataDir(), "envelopes"))
 	if errors.Is(err, innerstore.ErrNoStore) {
 		return fmt.Errorf("鍵は捨てていない。封の保管場所を確かめる (初めてなら、先に pull を動かす): %w", err)
@@ -185,13 +213,14 @@ func dropKeys(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	decisions, pulled, unsure, err := keydrop.Check(ctx, ring, outerClient(), store, days)
+	report, err := keydrop.Check(ctx, ring, outerClient(), store, days)
 	// 調べるときにも封を取り込む。差し替えの兆しなどを、pull と同じ形で出す。
-	printPullResult(pulled)
+	printPullResult(report.Pulled)
 	if err != nil {
-		return err
+		// 途中で止まっても、確かめられなかったことと、受けなかった封は、知らせる。
+		return errors.Join(err, report.Unsure, refused(report.Pulled))
 	}
-	for _, d := range decisions {
+	for _, d := range report.Decisions {
 		label := "残す"
 		if d.Drop {
 			label = "捨ててよい"
@@ -201,20 +230,27 @@ func dropKeys(ctx context.Context, args []string) error {
 			fmt.Printf("  未発送: %q\n", id)
 		}
 	}
-	if yes {
-		dropped, err := keydrop.Apply(ring, decisions)
-		fmt.Printf("捨てた鍵: %d 個 %v\n", len(dropped), dropped)
-		if err != nil {
-			return err
-		}
+	err = finishDrop(os.Stdout, yes, report.Unsure, func() ([]string, error) { return keydrop.Apply(ring, report.Decisions) })
+	// 調べるときの取り込みで受けなかった封も、pull と同じに、失敗として知らせる。
+	return errors.Join(err, refused(report.Pulled))
+}
+
+// finishDrop は、-yes のときだけ鍵を捨て、結果を出す。
+// 捨てる処理の失敗と、確かめられなかったことは、どちらも失敗として返す (片方だけにしない)。
+func finishDrop(out io.Writer, yes bool, unsure error, apply func() ([]string, error)) error {
+	var applyErr error
+	if yes { // 守り:-yes が無ければ捨てない
+		var dropped []string
+		dropped, applyErr = apply()
+		fmt.Fprintf(out, "捨てた鍵: %d 個 %v\n", len(dropped), dropped)
 	} else {
-		fmt.Println("鍵は捨てていない。捨てるときは -yes と -days を付ける (戻せない)。")
+		fmt.Fprintln(out, "鍵は捨てていない。捨てるときは -yes と -days を付ける (戻せない)。")
 	}
 	// 切り替えか取り込みが途中で失敗していたら、成功として終わらない。
 	if unsure != nil {
-		return fmt.Errorf("鍵の切り替えか封の取り込みを、確かめられなかった。注文用の鍵は残した: %w", unsure)
+		unsure = fmt.Errorf("鍵の切り替えか封の取り込みを、確かめられなかった。過去の月の注文用の鍵は、新しく捨てると決めていない: %w", unsure)
 	}
-	return nil
+	return errors.Join(applyErr, unsure)
 }
 
 func setStatus(ctx context.Context, args []string) error {

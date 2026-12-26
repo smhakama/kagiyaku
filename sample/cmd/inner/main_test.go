@@ -1,8 +1,19 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"sealedcheckout.example/sample/internal/outer"
+	"sealedcheckout.example/sample/internal/puller"
 )
 
 func TestParseDropArgs(t *testing.T) {
@@ -21,6 +32,8 @@ func TestParseDropArgs(t *testing.T) {
 		{"調べるだけでも、余った引数は断る", []string{"180"}, 0, false, "読めない引数"},
 		{"頭に 0 のある日数は、10 進数で読む", []string{"-yes", "-days", "0180"}, 180, true, ""},
 		{"数でない日数", []string{"-days", "abc"}, 0, false, "日数を読めない"},
+		{"0 日は、外向きに触る前に断る", []string{"-days", "0"}, 0, false, "日数が正しくない"},
+		{"長すぎる日数", []string{"-yes", "-days", "3651"}, 0, false, "日数が正しくない"},
 		{"知らない引数", []string{"-force"}, 0, false, "force"},
 	}
 	for _, c := range cases {
@@ -37,5 +50,137 @@ func TestParseDropArgs(t *testing.T) {
 				t.Fatalf("days=%d yes=%v err=%v", days, yes, err)
 			}
 		})
+	}
+}
+
+func TestFinishDrop(t *testing.T) {
+	errApply, errUnsure := errors.New("消せない"), errors.New("外向きに届かない")
+	cases := []struct {
+		name       string
+		yes        bool
+		applyErr   error
+		unsure     error
+		wantCalls  int
+		wantErrs   []error
+		wantOutput string
+	}{
+		{"-yes が無ければ捨てない", false, nil, nil, 0, nil, "鍵は捨てていない"},
+		{"-yes で捨てる", true, nil, nil, 1, nil, "捨てた鍵: 1 個"},
+		{"確かめられなかったら、捨てなくても失敗で終わる", false, nil, errUnsure, 0, []error{errUnsure}, "鍵は捨てていない"},
+		{"捨てる処理の失敗と、確かめられなかったことの、両方を返す", true, errApply, errUnsure, 1, []error{errApply, errUnsure}, "捨てた鍵"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var out bytes.Buffer
+			calls := 0
+
+			err := finishDrop(&out, c.yes, c.unsure, func() ([]string, error) {
+				calls++
+				return []string{"ship-202609"}, c.applyErr
+			})
+
+			if calls != c.wantCalls || !strings.Contains(out.String(), c.wantOutput) {
+				t.Fatalf("calls=%d out=%q", calls, out.String())
+			}
+			if (err == nil) != (len(c.wantErrs) == 0) {
+				t.Fatalf("err=%v", err)
+			}
+			for _, want := range c.wantErrs {
+				if !errors.Is(err, want) {
+					t.Fatalf("%v が入っていない: %v", want, err)
+				}
+			}
+		})
+	}
+}
+
+func TestRefusedEnvelopesMakePullFail(t *testing.T) {
+	if err := refused(puller.Result{Taken: []string{"a"}, AlreadyStored: []string{"b"}}); err != nil {
+		t.Fatalf("受けなかった封が無いのに失敗にした: %v", err)
+	}
+	if refused(puller.Result{Invalid: []string{"a"}}) == nil || refused(puller.Result{Duplicates: []string{"a"}}) == nil {
+		t.Fatal("受けなかった封があるのに、成功として終わる")
+	}
+}
+
+// useOuter は、試験用の外向きのサーバーを起こし、命令がそこと、空の置き場を使うようにする。置き場を返す。
+func useOuter(t *testing.T) string {
+	t.Helper()
+	const token = "inner-token"
+	server, err := outer.New(t.TempDir(), t.TempDir(), token, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(server.Handler())
+	t.Cleanup(ts.Close)
+	dir := t.TempDir()
+	t.Setenv("SC_INNER_DATA", dir)
+	t.Setenv("SC_OUTER_URL", ts.URL)
+	t.Setenv("SC_INNER_TOKEN", token)
+	return dir
+}
+
+func sinceMark(t *testing.T, dir string) time.Time {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(dir, "envelopes", ".since"))
+	if err != nil {
+		t.Fatalf("保管場所の目印が無い: %v", err)
+	}
+	since, err := time.Parse(time.RFC3339, strings.TrimSpace(string(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return since
+}
+
+// 目印が鍵より後に置かれると、その鍵は捨てられなくなる。
+func TestRotatePutsSinceMarkBeforeMakingKey(t *testing.T) {
+	dir := useOuter(t)
+
+	if err := rotate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	since := sinceMark(t, dir)
+	keys, _ := filepath.Glob(filepath.Join(dir, "keys", "order-*.json"))
+	if len(keys) != 1 {
+		t.Fatalf("前提: 注文用の鍵が 1 つできている: %v", keys)
+	}
+	raw, _ := os.ReadFile(keys[0])
+	var key struct {
+		Created time.Time `json:"created"`
+	}
+	if err := json.Unmarshal(raw, &key); err != nil || key.Created.IsZero() {
+		t.Fatalf("鍵に作った時刻が無い: %v", err)
+	}
+	if key.Created.Before(since) {
+		t.Fatalf("目印 (%v) が、鍵 (%v) より後に置かれた", since, key.Created)
+	}
+}
+
+func TestPullPutsSinceMark(t *testing.T) {
+	dir := useOuter(t)
+
+	if err := pull(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if sinceMark(t, dir).IsZero() {
+		t.Fatal("目印の時刻が空")
+	}
+}
+
+// 目印が壊れていても、取り込みは止めない。
+func TestBrokenSinceMarkDoesNotStopPull(t *testing.T) {
+	dir := useOuter(t)
+	if err := os.MkdirAll(filepath.Join(dir, "envelopes"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "envelopes", ".since"), []byte("いつか\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := pull(context.Background()); err != nil {
+		t.Fatalf("目印が壊れているだけで、取り込みが止まった: %v", err)
 	}
 }
