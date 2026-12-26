@@ -386,3 +386,20 @@ func TestOpenRejectsRecordWithoutTrailingNewline(t *testing.T) {
 		t.Fatalf("改行で終わっていない記録を受け付けた: %v", err)
 	}
 }
+
+// 行の終わりを書き換えた記録 (復帰の文字を足したもの) は、書き出した形と違うので受け付けない。
+func TestVerifyDetectsChangedLineEndings(t *testing.T) {
+	l, path := newLedger(t, 5, fixedClock(25))
+	_, _ = l.Permit(staffReq("sato", "order-0001-abcd"))
+	_, _ = l.Permit(staffReq("sato", "order-0002-abcd"))
+	raw, _ := os.ReadFile(path)
+	if err := os.WriteFile(path, bytes.ReplaceAll(raw, []byte("\n"), []byte("\r\n")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := VerifyFile(path)
+
+	if !errors.Is(err, ErrBrokenChain) {
+		t.Fatalf("行の終わりを書き換えた記録を受け付けた: %v", err)
+	}
+}

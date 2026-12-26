@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"sealedcheckout.example/sample/internal/envelope"
 )
@@ -191,7 +192,14 @@ func TestGetRejectsStoredFileThatIsNotAnEnvelope(t *testing.T) {
 func TestNewRemovesLeftoverIncomingFiles(t *testing.T) {
 	dir := t.TempDir()
 	leftover := filepath.Join(dir, ".incoming-123")
-	if err := os.WriteFile(leftover, []byte("half"), 0o600); err != nil {
+	fresh := filepath.Join(dir, ".incoming-456")
+	for _, path := range []string{leftover, fresh} {
+		if err := os.WriteFile(path, []byte("half"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(leftover, old, old); err != nil {
 		t.Fatal(err)
 	}
 
@@ -200,6 +208,9 @@ func TestNewRemovesLeftoverIncomingFiles(t *testing.T) {
 	}
 
 	if _, err := os.Stat(leftover); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("書きかけが残っている: %v", err)
+		t.Fatalf("古い書きかけが残っている: %v", err)
+	}
+	if _, err := os.Stat(fresh); err != nil {
+		t.Fatalf("いま書いている最中かもしれない書きかけを消した: %v", err)
 	}
 }

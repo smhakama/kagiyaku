@@ -11,9 +11,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"sealedcheckout.example/sample/internal/envelope"
 )
+
+// leftoverAge は、書きかけを「前の回の残り」と見なすまでの時間。
+const leftoverAge = time.Hour
 
 var (
 	ErrDuplicate = errors.New("innerstore: 同じ注文の番号の封がすでにある")
@@ -30,13 +34,18 @@ func New(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("innerstore: 保管場所を作れない: %w", err)
 	}
-	// 前に途中で止まったときの書きかけを消す。
+	// 前に途中で止まったときの書きかけを消す。いま別のプログラムが書いている最中のものを消さないように、
+	// 古いものだけを消す。
 	leftovers, err := filepath.Glob(filepath.Join(dir, ".incoming-*"))
 	if err != nil {
 		return nil, fmt.Errorf("innerstore: 保管場所を調べられない: %w", err)
 	}
 	for _, path := range leftovers {
-		if err := os.Remove(path); err != nil {
+		info, err := os.Stat(path)
+		if errors.Is(err, os.ErrNotExist) || (err == nil && time.Since(info.ModTime()) < leftoverAge) {
+			continue
+		}
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return nil, fmt.Errorf("innerstore: 書きかけを消せない: %w", err)
 		}
 	}

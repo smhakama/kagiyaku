@@ -25,12 +25,25 @@ const (
 	maxResponseBytes = 4 * 1024 * 1024
 	// maxRounds は、1 回の取り込みで外向きのサーバーへ聞きに行く回数の上限。
 	maxRounds = 1000
+	// maxPendingPerResponse は、1 回の返事で受け付ける預かりの件数の上限。外向きのサーバーは 100 件ずつ返す。
+	maxPendingPerResponse = 1000
 )
 
 var (
 	ErrResponseTooLarge = errors.New("puller: 外向きのサーバーの返事が大きすぎる")
 	ErrTooManyRounds    = errors.New("puller: 聞きに行く回数の上限に達した。まだ残りがあるかもしれない")
 )
+
+// StatusError は、外向きのサーバーが、期待と違う status を返したことを表す。
+type StatusError struct {
+	Method string
+	Path   string
+	Code   int
+}
+
+func (e *StatusError) Error() string {
+	return fmt.Sprintf("puller: %s %s が status %d を返した", e.Method, e.Path, e.Code)
+}
 
 // OuterClient は、外向きのサーバーの「内側からの口」を呼ぶ道具。
 type OuterClient struct {
@@ -84,7 +97,7 @@ func (c *OuterClient) call(ctx context.Context, method, path string, body any, w
 		return nil, ErrResponseTooLarge
 	}
 	if resp.StatusCode != wantStatus {
-		return nil, fmt.Errorf("puller: %s %s が status %d を返した", method, path, resp.StatusCode)
+		return nil, &StatusError{Method: method, Path: path, Code: resp.StatusCode}
 	}
 	return raw, nil
 }
@@ -105,6 +118,9 @@ func (c *OuterClient) Pending(ctx context.Context) ([]PendingOrder, error) {
 	var pending []PendingOrder
 	if err := json.Unmarshal(raw, &pending); err != nil {
 		return nil, fmt.Errorf("puller: 一覧を読めない: %w", err)
+	}
+	if len(pending) > maxPendingPerResponse {
+		return nil, ErrResponseTooLarge
 	}
 	return pending, nil
 }
@@ -129,6 +145,7 @@ type Result struct {
 	Duplicates    []string // 同じ番号で別の封が来たので、受けなかった注文
 	Invalid       []string // 形が正しくないので、受けなかった注文
 	Failed        []string // 保管できなかった・保管済みの封を読めなかったので、外向きに残した注文
+	AckFailed     []string // 保管はしたが、取り終えたことを知らせられなかった注文 (外向きに封が残っている)
 }
 
 func (r Result) merge(other Result) Result {
@@ -138,6 +155,7 @@ func (r Result) merge(other Result) Result {
 		Duplicates:    slices.Concat(r.Duplicates, other.Duplicates),
 		Invalid:       slices.Concat(r.Invalid, other.Invalid),
 		Failed:        slices.Concat(r.Failed, other.Failed),
+		AckFailed:     slices.Concat(r.AckFailed, other.AckFailed),
 	}
 }
 
@@ -194,6 +212,15 @@ func pullRound(ctx context.Context, client *OuterClient, store *innerstore.Store
 			continue
 		}
 		if err := client.Ack(ctx, order.OrderID); err != nil {
+			// その注文についてだけ断られたときは、その注文を外向きに残して、ほかを続ける。
+			// 届かない・合言葉が通らない、のように全部に効く失敗は、ここで打ち切る。
+			var status *StatusError
+			if errors.As(err, &status) && status.Code != http.StatusUnauthorized {
+				left[order.OrderID] = true
+				result.AckFailed = append(result.AckFailed, order.OrderID)
+				*errs = append(*errs, fmt.Errorf("puller: 取り終えたことを知らせられない (%s): %w", order.OrderID, err))
+				continue
+			}
 			return result, acked, err
 		}
 		acked++

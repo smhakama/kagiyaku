@@ -18,26 +18,37 @@ fail() { echo "NG: $*" >&2; exit 1; }
 
 port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
+CLEAN=0
 case "${1:-}" in
   "") ;;
-  --clean) rm -rf "$ROOT" ;;
+  --clean) CLEAN=1 ;;
   *) fail "使い方: scripts/run-local.sh [--clean]" ;;
 esac
+[ -d web/node_modules/@hpke/core ] || fail "ブラウザ側の部品が無い。先に (cd web && npm install --ignore-scripts) を行う"
+for tool in openssl curl flock; do
+  command -v "$tool" >/dev/null || fail "$tool が無い"
+done
+
+umask 077
+mkdir -p var bin
+# 同じ置き場で 2 つ動かさない。前の回が動いている間は、何も消さず、何も起こさずに終わる。
+exec 9>var/run-local.lock
+flock -n 9 || fail "前の回が動いている。先にそちらを止める"
+
+if [ "$CLEAN" = 1 ]; then rm -rf "$ROOT"; fi
+mkdir -p "$ROOT"
+go build -o bin/ ./cmd/...
 
 # ポートをほかのプログラムが使っていたら、始めない (合言葉を別の相手に送らないため)。
 for port in "$OUTER_PORT" "$LEDGER_PORT"; do
-  if port_in_use "$port"; then fail "ポート $port が使われている。前の回が動いたままでないかを確かめる"; fi
+  if port_in_use "$port"; then fail "ポート $port が使われている"; fi
 done
-[ -d web/node_modules/@hpke/core ] || fail "ブラウザ側の部品が無い。先に (cd web && npm install --ignore-scripts) を行う"
-
-umask 077
-mkdir -p "$ROOT" bin
-go build -o bin/ ./cmd/...
 
 # 合言葉は起こすたびに作る。内側の命令 (scripts/local-inner.sh) が使えるように、動かしている間だけ
 # 持ち主しか読めないファイルに置き、止めるときに消す。
-export SC_INNER_TOKEN="$(openssl rand -hex 16)"
-export SC_LEDGER_TOKEN="$(openssl rand -hex 16)"
+SC_INNER_TOKEN="$(openssl rand -hex 16)"
+SC_LEDGER_TOKEN="$(openssl rand -hex 16)"
+export SC_INNER_TOKEN SC_LEDGER_TOKEN
 export SC_OUTER_URL="http://127.0.0.1:${OUTER_PORT}"
 export SC_LEDGER_URL="http://127.0.0.1:${LEDGER_PORT}"
 export SC_INNER_DATA="$ROOT/inner"
@@ -58,9 +69,10 @@ trap 'exit 0' INT TERM
   printf 'export SC_INNER_DATA=%q\n' "$SC_INNER_DATA"
 } >"$SESSION"
 
-bin/ledger -addr "127.0.0.1:${LEDGER_PORT}" -file "$ROOT/ledger/ledger.jsonl" >>"$ROOT/ledger.log" 2>&1 &
+# サーバーには、置き場の鍵 (9 番) を渡さない。この手順が強制的に止められたときに、鍵が残らないようにする。
+bin/ledger -addr "127.0.0.1:${LEDGER_PORT}" -file "$ROOT/ledger/ledger.jsonl" >>"$ROOT/ledger.log" 2>&1 9>&- &
 PIDS+=("$!")
-bin/outer -addr "127.0.0.1:${OUTER_PORT}" -data "$ROOT/outer" -web web >>"$ROOT/outer.log" 2>&1 &
+bin/outer -addr "127.0.0.1:${OUTER_PORT}" -data "$ROOT/outer" -web web >>"$ROOT/outer.log" 2>&1 9>&- &
 PIDS+=("$!")
 
 READY=0
@@ -92,5 +104,5 @@ cat <<MSG
 MSG
 
 # どちらかのサーバーが止まったら、全部を止めて終わる。
-wait -n
+wait -n || true
 fail "サーバーが止まった (ログ: $ROOT/outer.log $ROOT/ledger.log)"

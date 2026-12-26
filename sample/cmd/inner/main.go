@@ -73,6 +73,16 @@ func loadKey() (string, hpke.PrivateKey, error) {
 
 // initKey は鍵を作る。鍵のファイルは、持ち主だけが読める権限にする。画面には公開鍵も出さない。
 func initKey() error {
+	// 前に途中で止まったときの書きかけ (秘密鍵の写し) が残っていれば、消す。
+	leftovers, err := filepath.Glob(filepath.Join(filepath.Dir(keyPath()), ".key-*"))
+	if err != nil {
+		return err
+	}
+	for _, path := range leftovers {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
 	if _, err := os.Stat(keyPath()); err == nil {
 		fmt.Println("鍵はすでにある。")
 		return nil
@@ -153,10 +163,10 @@ func pull(ctx context.Context) error {
 		return err
 	}
 	result, err := puller.Pull(ctx, outerClient(), store)
-	fmt.Printf("保管した: %d 件 / 保管済みだった: %d 件 / 同じ番号の別の封なので受けなかった: %d 件 / 形が正しくないので受けなかった: %d 件 / 外向きに残した: %d 件\n",
-		len(result.Taken), len(result.AlreadyStored), len(result.Duplicates), len(result.Invalid), len(result.Failed))
+	fmt.Printf("保管した: %d 件 / 保管済みだった: %d 件 / 同じ番号の別の封なので受けなかった: %d 件 / 形が正しくないので受けなかった: %d 件 / 外向きに残した: %d 件 / 保管したが知らせられなかった: %d 件\n",
+		len(result.Taken), len(result.AlreadyStored), len(result.Duplicates), len(result.Invalid), len(result.Failed), len(result.AckFailed))
 	// 受けなかった注文と残した注文は、人が確かめられるように番号を出す (番号は秘密ではない)。
-	for label, ids := range map[string][]string{"同じ番号の別の封": result.Duplicates, "形が正しくない": result.Invalid, "外向きに残した": result.Failed} {
+	for label, ids := range map[string][]string{"同じ番号の別の封": result.Duplicates, "形が正しくない": result.Invalid, "外向きに残した": result.Failed, "保管したが知らせられなかった": result.AckFailed} {
 		for _, id := range ids {
 			fmt.Printf("  %s: %q\n", label, id)
 		}

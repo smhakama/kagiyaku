@@ -8,7 +8,6 @@
 package ledger
 
 import (
-	"bufio"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
@@ -16,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sync"
 	"time"
@@ -28,6 +28,7 @@ const (
 	OutcomeRefused   = "refused"
 
 	maxFieldRunes = 200
+	maxLineBytes  = 64 * 1024
 )
 
 var (
@@ -116,22 +117,29 @@ func dayOf(timestamp string) string {
 
 // readRecords は記録のファイルを読み、つながりを確かめる。
 func readRecords(path string) ([]Record, error) {
-	f, err := os.Open(path)
+	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("ledger: 記録を開けない: %w", err)
 	}
-	defer f.Close()
-
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	// 最後の行が改行で終わっていなければ、次の記録が同じ行につながってしまう。書きかけとして扱う。
+	if raw[len(raw)-1] != '\n' {
+		return nil, ErrBrokenChain
+	}
 	var records []Record
 	prev := ""
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 64*1024), 64*1024)
-	for scanner.Scan() {
+	// 行は改行 1 文字だけで分ける。行の終わりのほかの文字 (復帰など) は、行の中身として比べる。
+	for _, line := range bytes.Split(raw[:len(raw)-1], []byte("\n")) {
+		if len(line) > maxLineBytes {
+			return nil, ErrBrokenChain
+		}
 		var rec Record
-		if err := json.Unmarshal(scanner.Bytes(), &rec); err != nil {
+		if err := json.Unmarshal(line, &rec); err != nil {
 			return nil, ErrBrokenChain
 		}
 		want, err := hashRecord(rec)
@@ -146,26 +154,11 @@ func readRecords(path string) ([]Record, error) {
 		if err != nil {
 			return nil, err
 		}
-		if !bytes.Equal(canonical, scanner.Bytes()) { // 守り:記録の行の形
+		if !bytes.Equal(canonical, line) { // 守り:記録の行の形
 			return nil, ErrBrokenChain
 		}
 		prev = rec.Hash
 		records = append(records, rec)
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("ledger: 記録を読めない: %w", err)
-	}
-	// 最後の行が改行で終わっていなければ、次の記録が同じ行につながってしまう。書きかけとして扱う。
-	if info, err := f.Stat(); err != nil {
-		return nil, fmt.Errorf("ledger: 記録を読めない: %w", err)
-	} else if info.Size() > 0 {
-		last := make([]byte, 1)
-		if _, err := f.ReadAt(last, info.Size()-1); err != nil {
-			return nil, fmt.Errorf("ledger: 記録を読めない: %w", err)
-		}
-		if last[0] != '\n' {
-			return nil, ErrBrokenChain
-		}
 	}
 	return records, nil
 }
@@ -212,6 +205,17 @@ func (l *Ledger) append(rec Record) error {
 	}
 	if err := f.Sync(); err != nil {
 		return fmt.Errorf("ledger: 記録を書けない: %w", err)
+	}
+	if rec.Seq == 1 {
+		// 最初の記録では、ファイルを作ったことも、置き場ごと記憶装置に書き切る。
+		dir, err := os.Open(filepath.Dir(l.path))
+		if err != nil {
+			return fmt.Errorf("ledger: 記録を書けない: %w", err)
+		}
+		defer dir.Close()
+		if err := dir.Sync(); err != nil {
+			return fmt.Errorf("ledger: 記録を書けない: %w", err)
+		}
 	}
 	return nil
 }

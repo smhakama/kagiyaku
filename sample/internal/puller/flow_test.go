@@ -301,6 +301,10 @@ type hostileOuter struct {
 	srv     *httptest.Server
 	pending []puller.PendingOrder
 	acked   []string
+	// failAck に入っている注文の「取り終えた」には、500 を返す。
+	failAck map[string]bool
+	// keepAfterAck が true なら、「取り終えた」と知らされても一覧から消さない。
+	keepAfterAck bool
 }
 
 func newHostileOuter(t *testing.T, pending []puller.PendingOrder) *hostileOuter {
@@ -315,7 +319,15 @@ func newHostileOuter(t *testing.T, pending []puller.PendingOrder) *hostileOuter 
 				OrderID string `json:"order_id"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&body)
+			if h.failAck[body.OrderID] {
+				rw.WriteHeader(http.StatusInternalServerError)
+				return
+			}
 			h.acked = append(h.acked, body.OrderID)
+			if h.keepAfterAck {
+				rw.WriteHeader(http.StatusNoContent)
+				return
+			}
 			h.pending = slices.DeleteFunc(h.pending, func(p puller.PendingOrder) bool { return p.OrderID == body.OrderID })
 			rw.WriteHeader(http.StatusNoContent)
 		default:
@@ -464,5 +476,88 @@ func TestOuterClientFollowsNoRedirect(t *testing.T) {
 
 	if err == nil || reached {
 		t.Fatalf("別の宛先へ回されて、ついて行った: err=%v reached=%v", err, reached)
+	}
+}
+
+// 外向きのサーバーが、1 つの注文の「取り終えた」だけを断っても、その後ろの注文は取り込む。
+func TestPullContinuesWhenAckForOneOrderIsRefused(t *testing.T) {
+	_, pub, _ := envelope.GenerateKey()
+	first, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0001-abcd", []byte("x"))
+	second, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0002-abcd", []byte("y"))
+	store, _ := innerstore.New(t.TempDir())
+	hostile := newHostileOuter(t, []puller.PendingOrder{
+		{OrderID: "order-0001-abcd", Envelope: &first},
+		{OrderID: "order-0002-abcd", Envelope: &second},
+	})
+	hostile.failAck = map[string]bool{"order-0001-abcd": true}
+
+	result, err := puller.Pull(context.Background(), puller.NewOuterClient(hostile.srv.URL, innerToken), store)
+
+	if err == nil {
+		t.Fatal("知らせられなかったことを、エラーで知らせていない")
+	}
+	if !slices.Equal(result.Taken, []string{"order-0001-abcd", "order-0002-abcd"}) ||
+		!slices.Equal(result.AckFailed, []string{"order-0001-abcd"}) {
+		t.Fatalf("後ろの注文を取り込めていない、または同じ失敗を 2 度数えた: %+v", result)
+	}
+	if !slices.Equal(hostile.acked, []string{"order-0002-abcd"}) {
+		t.Fatalf("消させた注文が期待と違う: %v", hostile.acked)
+	}
+}
+
+// 合言葉が通らないときは、全部に効く失敗なので、続けずに止まる。
+func TestPullStopsWhenAckIsUnauthorized(t *testing.T) {
+	_, pub, _ := envelope.GenerateKey()
+	first, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0001-abcd", []byte("x"))
+	second, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0002-abcd", []byte("y"))
+	pending := []puller.PendingOrder{
+		{OrderID: "order-0001-abcd", Envelope: &first},
+		{OrderID: "order-0002-abcd", Envelope: &second},
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/inner/pending" {
+			_ = json.NewEncoder(rw).Encode(pending)
+			return
+		}
+		rw.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	store, _ := innerstore.New(t.TempDir())
+
+	result, err := puller.Pull(context.Background(), puller.NewOuterClient(srv.URL, innerToken), store)
+
+	if err == nil || len(result.Taken) != 1 {
+		t.Fatalf("合言葉が通らないのに、次の注文へ進んだ: %+v %v", result, err)
+	}
+}
+
+// 外向きのサーバーが、いつまでも同じ封を返し続けるときは、回数の上限で止まり、エラーで知らせる。
+func TestPullStopsAtRoundLimit(t *testing.T) {
+	_, pub, _ := envelope.GenerateKey()
+	env, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0001-abcd", []byte("x"))
+	store, _ := innerstore.New(t.TempDir())
+	hostile := newHostileOuter(t, []puller.PendingOrder{{OrderID: "order-0001-abcd", Envelope: &env}})
+	hostile.keepAfterAck = true
+
+	_, err := puller.Pull(context.Background(), puller.NewOuterClient(hostile.srv.URL, innerToken), store)
+
+	if !errors.Is(err, puller.ErrTooManyRounds) {
+		t.Fatalf("同じ封を返し続ける相手に、回数の上限で止まらない: %v", err)
+	}
+}
+
+// 1 回の返事に預かりが多すぎるときは、処理せずに止まる。
+func TestPullRefusesTooManyPendingInOneResponse(t *testing.T) {
+	many := make([]puller.PendingOrder, 1001)
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(rw).Encode(many)
+	}))
+	defer srv.Close()
+	store, _ := innerstore.New(t.TempDir())
+
+	result, err := puller.Pull(context.Background(), puller.NewOuterClient(srv.URL, innerToken), store)
+
+	if !errors.Is(err, puller.ErrResponseTooLarge) || len(result.Invalid) != 0 {
+		t.Fatalf("多すぎる預かりを処理した: %+v %v", result, err)
 	}
 }

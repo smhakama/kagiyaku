@@ -12,7 +12,8 @@
 
 1. **コードは見本だけ。** 設計の骨組みに OK が出たので (ADR-011)、`sample/` の下に小さな見本を書く (範囲と道具は ADR-013)。
    範囲を広げる前に、実装の手順をユーザーに示して OK を得る。本番で使う製品は作らない。
-   見本のコードは、ユーザーが見て main に入れると決めるまで、ブランチに置く。
+   新しく書く見本のコードは、ユーザーが見て main に入れると決めるまで、ブランチに置く。
+   第 1 段 (注文 1 件の流れ) は 2026-12-26 に main に入れた。
 2. **ほかのプロジェクトのものを持ち込まない。** 先行のプロジェクトのコード・本番の構成・サーバーの名前・ID・業務の事情・
    顧客データを写さない。持ち込んでよいのは、一般化した知見だけ (`docs/research/lessons-from-prior-project.md` の形)。
 3. **公開を前提に書く。** いつ公開してもよい中身だけを置く。秘密・鍵・資格・個人の名前やアドレスを書かない。
@@ -26,7 +27,7 @@
 
 | 役割 | 場所 | 書いてよいもの |
 |---|---|---|
-| 考察・調査・設計・コード・記録 | 開発用のサーバーのセッション (議論とコードを並行するときは `git worktree` で分ける) | main の文書 (ADR・骨組み・`PROGRESS.md`・索引・この決まり) と、`sample/` (ブランチ) |
+| 考察・調査・設計・コード・記録 | 開発用のサーバーのセッション (議論とコードを並行するときは `git worktree` で分ける) | main の文書 (ADR・骨組み・`PROGRESS.md`・索引・この決まり) と、`sample/` (新しい段はブランチで書き、ユーザーが決めてから main に入れる) |
 | Windows での検証とテスト | Windows の Claude Code (このリポジトリの clone から起こす) | `docs/research/verification/` の確認の結果と、`docs/research/ideas/` のメモだけ。ブランチ `ideas` に push する |
 
 **このリポジトリは、設計の手本を公開するためのものである (ADR-001)。** 売る製品に育てる作業と、それにかかわる制作物は、
@@ -35,7 +36,7 @@
 Windows の側のセッションの決まり:
 
 1. main に commit しない。`PROGRESS.md`・索引・ADR・骨組み・この決まりを書き換えない。
-2. コードは直さない。見本 (ブランチ `sample-order-flow`) を動かして見るだけにする。直す所を見つけたら、確認の結果に書く。
+2. コードは直さない。見本 (`sample/`) を動かして見るだけにする。見たブランチと commit は、確認の結果に書く。直す所を見つけたら、確認の結果に書く。
 3. 確認の結果は `docs/research/verification/` に、思いついたことは `docs/research/ideas/` に、1 つを 1 つのファイルで置き、ブランチ `ideas` に push する。
 4. 始めに `git pull`、終わりに push する。push していないものは、ほかのセッションから見えない。
 5. commit の作者のメールアドレスは、公開してよいもの (GitHub の noreply のアドレス) にしておく。設定は clone ごとに要る。
@@ -45,8 +46,8 @@ Windows の側のセッションの決まり:
 
 - 索引 = `docs/current/INDEX.md` (索引だけ。状態や手順は書かない)
 - 進み具合と未決事項 = `PROGRESS.md`
-- 見本のコード = `sample/` (説明は `sample/README.md`。main に入れるまでは、ブランチ `sample-order-flow` にだけある)
-- Windows での確認の結果 = `docs/research/verification/`・思いつきのメモ = `docs/research/ideas/` (どちらもブランチ `ideas`。決定ではない)
+- 見本のコード = `sample/` (説明は `sample/README.md`)
+- Windows での確認の結果 = `docs/research/verification/`・思いつきのメモ = `docs/research/ideas/` (どちらもブランチ `ideas` で書き、main に取り込む。決定ではない)
 - 仕様 = `docs/spec/`・運用と事実 = `docs/runbook/`・判断の履歴 = `docs/decisions/`・調査 = `docs/research/`・旧資料 = `docs/archive/`
 
 ## セッションの終わりに

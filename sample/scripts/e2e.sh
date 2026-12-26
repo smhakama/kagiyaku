@@ -21,8 +21,9 @@ mkdir -p "$ROOT" bin
 go build -o bin/ ./cmd/...
 
 # 合言葉は動かすたびに作り、ファイルには書かない。
-export SC_INNER_TOKEN="$(openssl rand -hex 16)"
-export SC_LEDGER_TOKEN="$(openssl rand -hex 16)"
+SC_INNER_TOKEN="$(openssl rand -hex 16)"
+SC_LEDGER_TOKEN="$(openssl rand -hex 16)"
+export SC_INNER_TOKEN SC_LEDGER_TOKEN
 export SC_OUTER_URL="http://127.0.0.1:${OUTER_PORT}"
 export SC_LEDGER_URL="http://127.0.0.1:${LEDGER_PORT}"
 export SC_INNER_DATA="$ROOT/inner"
@@ -73,7 +74,7 @@ ok "端末が封をし、外向きが預かり、内側が取りに行った ($I
 
 no_plaintext "開封の前"
 # 封は base64 で入っている。base64 から戻した中身にも、平文が無いことを確かめる。
-SEALED="$(grep -rhoE '"sealed":"[^"]+"' "$ROOT/outer" "$ROOT/inner/envelopes" | cut -d'"' -f4)"
+SEALED="$(grep -rhoE '"sealed":"[^"]+"' "$ROOT/outer" "$ROOT/inner/envelopes" | cut -d'"' -f4 || true)"
 [ -n "$SEALED" ] || fail "前提: 確かめる封が 1 つも無い"
 while read -r one; do
   if printf '%s' "$one" | base64 -d | grep -aqe "$MARKER" -e "$NAME_MARKER"; then fail "封の中身が、暗号化されずに base64 で入っている"; fi
