@@ -93,18 +93,13 @@ func leftAtOuter(ctx context.Context, client *puller.OuterClient, current string
 	return nil
 }
 
-// stored は、保管してある封を、封をした鍵の名前ごとに返す。2 つ目の値は、保管場所をいつから使っているか。
+// stored は、保管してある封を、封をした鍵の名前ごとに返す。
 // 読む前に、保管場所を書き切る。前の回が封の置き換えを書き切れずに止まっていても、書き切った封だけを根拠にするため。
-func stored(store *innerstore.Store, now time.Time) (map[string][]string, time.Time, error) {
+func stored(store *innerstore.Store) (map[string][]string, error) {
 	if err := store.Sync(); err != nil {
-		return nil, time.Time{}, err
+		return nil, err
 	}
-	since, err := store.Since(now)
-	if err != nil {
-		return nil, time.Time{}, err
-	}
-	byKey, err := store.OrdersByKey()
-	return byKey, since, err
+	return store.OrdersByKey()
 }
 
 // Check は、置いてある鍵の 1 つずつについて、捨ててよいかを決める。鍵は捨てない。
@@ -114,9 +109,11 @@ func Check(ctx context.Context, ring *keyring.Ring, client *puller.OuterClient, 
 	if !keyring.ValidDays(days) {
 		return Report{}, keyring.ErrBadDays
 	}
+	// 目印は、今月の鍵を作る (collect) より前に見る。目印が無ければ、ここで置かれる。
+	since, sinceErr := store.Since(ring.Now())
 	current, pulled, collectErr := collect(ctx, ring, client, store)
-	byKey, since, storeErr := stored(store, ring.Now())
-	report := Report{Pulled: pulled, Unsure: errors.Join(collectErr, storeErr)}
+	byKey, storeErr := stored(store)
+	report := Report{Pulled: pulled, Unsure: errors.Join(sinceErr, collectErr, storeErr)}
 	names, err := ring.Names()
 	if err != nil {
 		return report, err
@@ -191,10 +188,13 @@ func decideOrder(ring *keyring.Ring, name string, o orders) (Decision, error) {
 	}
 	// 保管場所が鍵より後に作られていれば、その鍵の封を全部は持っていないかもしれない (失われて作り直された場合)。
 	created, err := ring.Created(name)
-	if err != nil || created.Before(o.since) { // 守り:保管場所が鍵より新しければ捨てない
-		return Decision{Name: name, Why: "封の保管場所が、この鍵を作る前からあると確かめられない。保管場所を確かめる"}, nil
+	if err != nil { // 守り:作った時刻を読めない鍵は捨てない
+		return Decision{Name: name, Why: "鍵を作った時刻を読めない。鍵のファイルを確かめる: " + err.Error()}, nil
 	}
-	return Decision{Name: name, Drop: true, Why: "その鍵の封が、保管場所にも外向きのサーバーにも残っていない"}, nil
+	if created.Before(o.since) { // 守り:保管場所が鍵より新しければ捨てない
+		return Decision{Name: name, Why: "封の保管場所が、この鍵を作った後にできている。保管場所を確かめる"}, nil
+	}
+	return Decision{Name: name, Drop: true, Why: "その鍵の封が、保管場所にも外向きのサーバーにも見つからなかった"}, nil
 }
 
 // Apply は、捨てると決めた鍵を捨て、捨てた鍵の名前を返す。戻せない。

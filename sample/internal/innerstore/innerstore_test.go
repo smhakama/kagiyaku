@@ -356,8 +356,21 @@ func TestSinceRejectsBrokenMark(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err := s.Since(time.Now()); !errors.Is(err, ErrCorrupt) {
+		if _, err := s.Since(time.Now()); !errors.Is(err, ErrBadMark) {
 			t.Fatalf("壊れた目印 %q を読んだ: %v", content, err)
 		}
+	}
+}
+
+// 指す先の無いリンクが目印の名前で置かれていても、読み直しを繰り返さずに断る。
+func TestSinceStopsOnDanglingLink(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := New(dir)
+	if err := os.Symlink(filepath.Join(dir, "nowhere"), filepath.Join(dir, sinceFile)); err != nil {
+		t.Skipf("リンクを作れない: %v", err)
+	}
+
+	if _, err := s.Since(time.Now()); !errors.Is(err, ErrBadMark) {
+		t.Fatalf("読めない目印を受け付けた: %v", err)
 	}
 }

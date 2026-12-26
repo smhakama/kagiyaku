@@ -69,13 +69,18 @@ func openStore() (*innerstore.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, err = store.Since(time.Now())
-	return store, err
+	// 目印は、鍵を捨てる判断にしか使わない。読めなくても、取り込み・開封・発送は止めない (drop-keys は、注文用の鍵を残す)。
+	if _, err := store.Since(time.Now()); errors.Is(err, innerstore.ErrBadMark) {
+		fmt.Fprintf(os.Stderr, "注意: %v。注文用の鍵は捨てられない。目印 (envelopes/.since) を確かめる\n", err)
+	} else if err != nil {
+		return nil, err
+	}
+	return store, nil
 }
 
 func rotate(ctx context.Context) error {
 	// 鍵を作る前に、封の保管場所を用意する。保管場所が鍵より後にできると、その鍵は捨てられなくなる。
-	if _, err := openStore(); err != nil {
+	if _, err := openStore(); err != nil { // 守り:鍵を作る前に保管場所を用意する
 		return err
 	}
 	ring, err := openRing()
@@ -200,7 +205,7 @@ func dropKeys(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	// 保管場所は作らない。無いことを「封が 1 件も無い」と読んで、鍵を捨てないため。
+	// 保管場所は作らない。無いときは、失われたのかもしれないので、断って人に確かめさせる。
 	store, err := innerstore.Open(filepath.Join(dataDir(), "envelopes"))
 	if errors.Is(err, innerstore.ErrNoStore) {
 		return fmt.Errorf("鍵は捨てていない。封の保管場所を確かめる (初めてなら、先に pull を動かす): %w", err)

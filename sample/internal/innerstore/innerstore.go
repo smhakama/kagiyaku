@@ -29,6 +29,7 @@ var (
 	ErrCorrupt   = errors.New("innerstore: 保管してある封の形が正しくない")
 	ErrChanged   = errors.New("innerstore: 置き換える相手の封が、保管してある封と違う")
 	ErrNoStore   = errors.New("innerstore: 封の保管場所が無い")
+	ErrBadMark   = errors.New("innerstore: 保管場所をいつから使っているかの目印を読めない")
 )
 
 // Store は封をファイルで保管する。1 つの注文に 1 つのファイル。
@@ -37,7 +38,7 @@ type Store struct {
 }
 
 // Open は、すでにある保管場所を開く。無ければ作らずに ErrNoStore を返す。
-// 鍵を捨てる前の確かめに使う: 保管場所が無いことを「封が 1 件も無い」と読み違えないため。
+// 鍵を捨てる前の確かめに使う: 保管場所が無いことを、封が無いことと読み違えないため。
 func Open(dir string) (*Store, error) {
 	info, err := os.Stat(dir)
 	if errors.Is(err, os.ErrNotExist) || (err == nil && !info.IsDir()) { // 守り:保管場所が無ければ開かない
@@ -175,19 +176,11 @@ func (s *Store) OrdersByKey() (map[string][]string, error) {
 // 「作り直す前に受けた封は、ここには無いかもしれない」と分かる。
 // 古い控えから戻した場合は、目印も古いまま戻るので、見分けられない。
 func (s *Store) Since(now time.Time) (time.Time, error) {
-	path := filepath.Join(s.dir, sinceFile)
-	raw, err := os.ReadFile(path)
-	if err == nil {
-		since, err := time.Parse(time.RFC3339, strings.TrimSuffix(string(raw), "\n"))
-		if err != nil || !strings.HasSuffix(string(raw), "\n") { // 守り:目印の形
-			return time.Time{}, fmt.Errorf("%w: %s", ErrCorrupt, sinceFile)
-		}
-		return since, nil
-	}
+	since, err := s.readSince()
 	if !errors.Is(err, os.ErrNotExist) {
-		return time.Time{}, fmt.Errorf("innerstore: 目印を読めない: %w", err)
+		return since, err
 	}
-	since := now.UTC().Truncate(time.Second)
+	since = now.UTC().Truncate(time.Second)
 	tmp, err := os.CreateTemp(s.dir, ".incoming-*")
 	if err != nil {
 		return time.Time{}, fmt.Errorf("innerstore: 目印を書けない: %w", err)
@@ -197,14 +190,33 @@ func (s *Store) Since(now time.Time) (time.Time, error) {
 	if err := errors.Join(writeErr, tmp.Sync(), tmp.Close()); err != nil {
 		return time.Time{}, fmt.Errorf("innerstore: 目印を書けない: %w", err)
 	}
-	// Link は、目印がすでにあれば失敗する。別のプログラムが先に書いていれば、そちらを読む。
-	if err := os.Link(tmp.Name(), path); err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return s.Since(now)
+	// Link は、目印がすでにあれば失敗する。別のプログラムが先に書いていれば、そちらを 1 度だけ読み直す。
+	if err := os.Link(tmp.Name(), filepath.Join(s.dir, sinceFile)); err != nil {
+		if !errors.Is(err, os.ErrExist) {
+			return time.Time{}, fmt.Errorf("innerstore: 目印を置けない: %w", err)
 		}
-		return time.Time{}, fmt.Errorf("innerstore: 目印を置けない: %w", err)
+		if since, err = s.readSince(); err != nil {
+			return time.Time{}, fmt.Errorf("%w: %w", ErrBadMark, err)
+		}
+		return since, nil
 	}
 	return since, s.Sync()
+}
+
+// readSince は、目印を読む。無ければ os.ErrNotExist を、形が正しくなければ ErrBadMark を返す。
+func (s *Store) readSince() (time.Time, error) {
+	raw, err := os.ReadFile(filepath.Join(s.dir, sinceFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return time.Time{}, os.ErrNotExist
+	}
+	if err != nil {
+		return time.Time{}, fmt.Errorf("innerstore: 目印を読めない: %w", err)
+	}
+	since, err := time.Parse(time.RFC3339, strings.TrimSuffix(string(raw), "\n"))
+	if err != nil || !strings.HasSuffix(string(raw), "\n") { // 守り:目印の形
+		return time.Time{}, fmt.Errorf("%w: %s", ErrBadMark, sinceFile)
+	}
+	return since, nil
 }
 
 // Sync は、封を置いたことを、保管場所ごと記憶装置に書き切る。

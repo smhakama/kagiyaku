@@ -582,8 +582,8 @@ func TestOrderKeyIsKeptWhenStoreHasNoSinceMark(t *testing.T) {
 
 	d := w.check(90)["order-202612"]
 
-	if d.Drop || w.unsure != nil {
-		t.Fatalf("目印が無いのに、前の月の注文用の鍵を捨てると決めた: %+v unsure=%v", d, w.unsure)
+	if d.Drop || w.unsure != nil || !strings.Contains(d.Why, "保管場所") {
+		t.Fatalf("目印が無いのに、前の月の注文用の鍵を捨てると決めたか、理由が違う: %+v unsure=%v", d, w.unsure)
 	}
 }
 
@@ -609,8 +609,10 @@ func TestOrderKeyWithoutCreatedTimeIsKept(t *testing.T) {
 	}
 	w.at = date(2027, 1, 5)
 
-	if d := w.check(90)["order-202612"]; d.Drop {
-		t.Fatalf("作った時刻の無い鍵を捨てると決めた: %+v", d)
+	d := w.check(90)["order-202612"]
+
+	if d.Drop || w.unsure != nil || !strings.Contains(d.Why, "作った時刻") {
+		t.Fatalf("作った時刻の無い鍵を捨てると決めたか、理由が違う: %+v unsure=%v", d, w.unsure)
 	}
 }
 
@@ -711,5 +713,29 @@ func TestCheckKeepsUnsureWhenItFailsHalfway(t *testing.T) {
 
 	if err == nil || report.Unsure == nil {
 		t.Fatalf("途中で止まったときに、確かめられなかったことを落とした: err=%v unsure=%v", err, report.Unsure)
+	}
+}
+
+// 目印の無い保管場所で、今月の鍵もまだ無いときは、鍵を作る前に目印を置く。
+func TestCheckPutsSinceMarkBeforeMakingThisMonthKey(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	if err := os.Remove(filepath.Join(w.envDir, ".since")); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 1, 5)
+	// 鍵を作った後、保管してある封を読む前に、時計を進める。目印を後で置く作りなら、目印が鍵より後になる。
+	hook := &afterUnreadable{hook: func() { w.at = w.at.Add(time.Minute) }}
+	w.client.HTTP = &http.Client{Transport: hook}
+	w.check(90)
+	if !hook.done {
+		t.Fatal("前提: 調べている間に時計を進めていない")
+	}
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	w.at = date(2027, 2, 5)
+
+	if d := w.check(90)["order-202701"]; !d.Drop {
+		t.Fatalf("調べる命令が作った今月の鍵が、捨てられなくなった: %+v", d)
 	}
 }
