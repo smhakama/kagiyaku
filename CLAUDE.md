@@ -24,19 +24,20 @@
 
 書く場所を 1 つにして、記録がぶつからないようにする。
 
-| 段階 | 場所 | 書いてよいもの |
+| 役割 | 場所 | 書いてよいもの |
 |---|---|---|
-| 思いつき・ブレスト | Windows の Claude Code (PowerShell から起こす) | `docs/research/ideas/` のメモだけ。ブランチ `ideas` に push する |
-| 議論して決める・記録する | 開発用のサーバーのセッション | main の文書 (ADR・骨組み・`PROGRESS.md`・索引・この決まり) |
-| 見本を書く・試験する | 開発用のサーバーのセッション (議論と並行するときは `git worktree` で分ける) | `sample/` (ブランチ) |
-| 画面を見る | Windows のブラウザ (サーバーへは SSH の転送でつなぐ) | 書かない。結果を、記録するセッションに伝える |
+| 考察・調査・設計・コード・記録 | 開発用のサーバーのセッション (議論とコードを並行するときは `git worktree` で分ける) | main の文書 (ADR・骨組み・`PROGRESS.md`・索引・この決まり) と、`sample/` (ブランチ) |
+| Windows での検証とテスト | Windows の Claude Code (このリポジトリの clone から起こす) | `docs/research/verification/` の確認の結果と、`docs/research/ideas/` のメモだけ。ブランチ `ideas` に push する |
+
+**このリポジトリは、設計の手本を公開するためのものである (ADR-001)。** 売る製品に育てる作業と、それにかかわる制作物は、
+ここでは行わない。別の置き場の、別のセッションで行う。そちらの事情は、このリポジトリに書かない (決まり 2・3)。
 
 Windows の側のセッションの決まり:
 
 1. main に commit しない。`PROGRESS.md`・索引・ADR・骨組み・この決まりを書き換えない。
-2. ブレストの結果は、`docs/research/ideas/` に 1 つの話題を 1 つのファイルで置き、ブランチ `ideas` に push する。
-3. 始めに `git pull`、終わりに push する。push していない考えは、ほかのセッションから見えない。
-4. コードは書かない。
+2. コードは直さない。見本 (ブランチ `sample-order-flow`) を動かして見るだけにする。直す所を見つけたら、確認の結果に書く。
+3. 確認の結果は `docs/research/verification/` に、思いついたことは `docs/research/ideas/` に、1 つを 1 つのファイルで置き、ブランチ `ideas` に push する。
+4. 始めに `git pull`、終わりに push する。push していないものは、ほかのセッションから見えない。
 5. commit の作者のメールアドレスは、公開してよいもの (GitHub の noreply のアドレス) にしておく。設定は clone ごとに要る。
 6. ほかのプロジェクトの事情が混ざる生のメモは、リポジトリの外に置く。リポジトリには一般化した形だけを入れる (決まり 2・3)。
 
@@ -45,7 +46,7 @@ Windows の側のセッションの決まり:
 - 索引 = `docs/current/INDEX.md` (索引だけ。状態や手順は書かない)
 - 進み具合と未決事項 = `PROGRESS.md`
 - 見本のコード = `sample/` (説明は `sample/README.md`。main に入れるまでは、ブランチ `sample-order-flow` にだけある)
-- 思いつきとブレストのメモ = `docs/research/ideas/` (ブランチ `ideas`。決定ではない)
+- Windows での確認の結果 = `docs/research/verification/`・思いつきのメモ = `docs/research/ideas/` (どちらもブランチ `ideas`。決定ではない)
 - 仕様 = `docs/spec/`・運用と事実 = `docs/runbook/`・判断の履歴 = `docs/decisions/`・調査 = `docs/research/`・旧資料 = `docs/archive/`
 
 ## セッションの終わりに
