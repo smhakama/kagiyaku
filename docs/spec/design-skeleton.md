@@ -1,6 +1,6 @@
 # 設計の骨組み
 
-- 位置づけ: **検討中の設計。** 専門家の点検を受けていない。試作も実測もしていない。このまま本番のシステムに使わないこと。
+- 位置づけ: **検討中の設計。** 専門家の点検を受けていない。試作は、注文 1 件の流れの見本だけ (ブランチ `sample-order-flow`、[ADR-013](../decisions/ADR-013-sample-go-hpke.md))。性能の実測はしていない。このまま本番のシステムに使わないこと。
 - 状態: 骨組みとしてユーザーの OK が出た (2026-12-25、[ADR-011](../decisions/ADR-011-skeleton-approved.md))。§8 の未決の点は含まない。
 - この文書は、ADR で決まったことを 1 つの流れにまとめたものである。理由と経緯は各 ADR にある (§9)。
 - 仕組みの詳しい案と弱い所 = [inner-defense.md](../research/inner-defense.md)・
@@ -168,3 +168,4 @@
 | 骨組みにまとめる中で見つかった 5 件 | [ADR-010](../decisions/ADR-010-fixes-from-skeleton.md) |
 | 骨組みへの OK と、案だった 12 項目 | [ADR-011](../decisions/ADR-011-skeleton-approved.md) |
 | 請求先の保存と、届け先についての仮決め | [ADR-012](../decisions/ADR-012-provisional-no-retention-duty-for-address.md) |
+| 見本の言語・封の方式・置き場 | [ADR-013](../decisions/ADR-013-sample-go-hpke.md) |

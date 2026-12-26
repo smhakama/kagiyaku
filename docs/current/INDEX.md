@@ -4,9 +4,9 @@
 
 | 話題 | 答えられる問い | 本文 | 最終確認日 |
 |---|---|---|---|
-| 進み具合と未決事項 | 今どこまで進んだか・何が決まっていないか | [PROGRESS.md](../../PROGRESS.md) | 2026-12-25 |
-| 決まり | 何をしてよく、何をしてはいけないか | [CLAUDE.md](../../CLAUDE.md) | 2026-12-25 |
-| 設計の骨組み | 全体がどう組み合わさるか・どの鍵で何を守るか・何を守らないか・何が未決か | [spec/design-skeleton.md](../spec/design-skeleton.md) | 2026-12-25 |
+| 進み具合と未決事項 | 今どこまで進んだか・何が決まっていないか | [PROGRESS.md](../../PROGRESS.md) | 2026-12-26 |
+| 決まり | 何をしてよく、何をしてはいけないか | [CLAUDE.md](../../CLAUDE.md) | 2026-12-26 |
+| 設計の骨組み | 全体がどう組み合わさるか・どの鍵で何を守るか・何を守らないか・何が未決か | [spec/design-skeleton.md](../spec/design-skeleton.md) | 2026-12-26 |
 | 目的の決定 | なぜ「設計の手本を公開する」を選んだか | [decisions/ADR-001-purpose-public-design-reference.md](../decisions/ADR-001-purpose-public-design-reference.md) | 2026-12-25 |
 | 4 区分の決定 | なぜ「誰が読めるか」で分け、EC を例にするか | [decisions/ADR-002-four-reader-classes.md](../decisions/ADR-002-four-reader-classes.md) | 2026-12-25 |
 | 鍵とログインの決定 | なぜ鍵を復元せず、パスワードを使わないか | [decisions/ADR-003-no-key-recovery-passwordless.md](../decisions/ADR-003-no-key-recovery-passwordless.md) | 2026-12-25 |
@@ -19,6 +19,7 @@
 | 骨組みで見つかった 5 件の決定 | 配送の鍵の月・件数の上限の分け方・署名できない会員・会員登録をしない人のアドレス・販促の封を、どう決めたか | [decisions/ADR-010-fixes-from-skeleton.md](../decisions/ADR-010-fixes-from-skeleton.md) | 2026-12-25 |
 | 骨組みへの OK | 骨組みのどこまでに OK が出たか・案だったどの項目が決定になったか・何が含まれないか | [decisions/ADR-011-skeleton-approved.md](../decisions/ADR-011-skeleton-approved.md) | 2026-12-25 |
 | 届け先の住所の保存の義務の仮決め | 何を仮に置いたか・根拠はどこまでか・外れたらどうするか | [decisions/ADR-012-provisional-no-retention-duty-for-address.md](../decisions/ADR-012-provisional-no-retention-duty-for-address.md) | 2026-12-25 |
+| 見本の言語・封の方式・置き場の決定 | なぜ Go と HPKE か・外の部品をどう扱うか・見本のコードをどこに置くか・何が含まれないか | [decisions/ADR-013-sample-go-hpke.md](../decisions/ADR-013-sample-go-hpke.md) | 2026-12-26 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-25 |
 | ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-25 |
