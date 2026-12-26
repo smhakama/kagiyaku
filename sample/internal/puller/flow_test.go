@@ -22,6 +22,7 @@ import (
 
 	"sealedcheckout.example/sample/internal/envelope"
 	"sealedcheckout.example/sample/internal/innerstore"
+	"sealedcheckout.example/sample/internal/keyring"
 	"sealedcheckout.example/sample/internal/ledger"
 	"sealedcheckout.example/sample/internal/opener"
 	"sealedcheckout.example/sample/internal/outer"
@@ -64,7 +65,11 @@ func newWorld(t *testing.T, limit int) world {
 	ledgerHTTP := httptest.NewServer(ledger.Handler(l, ledgerToken))
 	t.Cleanup(ledgerHTTP.Close)
 
-	priv, pub, err := envelope.GenerateKey()
+	keys, err := keyring.New(t.TempDir(), clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyID, pub, err := keys.Current(keyring.KindOrder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,13 +78,13 @@ func newWorld(t *testing.T, limit int) world {
 		t.Fatal(err)
 	}
 	client := puller.NewOuterClient(outerHTTP.URL, innerToken)
-	if err := client.PublishKey(context.Background(), "k-202612", pub); err != nil {
+	if err := client.PublishKey(context.Background(), keyID, pub); err != nil {
 		t.Fatal(err)
 	}
 	return world{
 		t: t, outerURL: outerHTTP.URL, outerDir: outerDir, innerDir: innerDir, ledgerPath: ledgerPath,
 		client: client, store: store,
-		opener: opener.New(priv, store, ledger.NewClient(ledgerHTTP.URL, ledgerToken)),
+		opener: opener.New(keys, store, ledger.NewClient(ledgerHTTP.URL, ledgerToken)),
 	}
 }
 
@@ -227,9 +232,9 @@ func TestSecondPullTakesNothing(t *testing.T) {
 // 乗っ取られた外向きのサーバーが、同じ番号で別の封や、形の正しくない封を渡してきても受けない。
 func TestPullRefusesReplayedAndMalformedEnvelopesFromHostileOuter(t *testing.T) {
 	_, pub, _ := envelope.GenerateKey()
-	first, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0001-abcd", []byte("first"))
-	replay, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0001-abcd", []byte("attacker"))
-	mismatch, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0002-abcd", []byte("x"))
+	first, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0001-abcd", []byte("first"))
+	replay, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0001-abcd", []byte("attacker"))
+	mismatch, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0002-abcd", []byte("x"))
 	// 内側は、移せるものが無くなるまで一覧を取りに来る。1 回の取り込みごとに、一覧と空の返事を 1 つずつ用意する。
 	responses := [][]puller.PendingOrder{
 		{{OrderID: "order-0001-abcd", Envelope: &first}},
@@ -342,7 +347,7 @@ func newHostileOuter(t *testing.T, pending []puller.PendingOrder) *hostileOuter 
 // (消させると、正しい封がどこにも無くなり、届け先を開けなくなる。)
 func TestPullKeepsOuterEnvelopeWhenStoredOneIsUnreadable(t *testing.T) {
 	_, pub, _ := envelope.GenerateKey()
-	env, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0001-abcd", []byte("x"))
+	env, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0001-abcd", []byte("x"))
 	dir := t.TempDir()
 	store, _ := innerstore.New(dir)
 	if err := os.WriteFile(filepath.Join(dir, "order-0001-abcd.json"), []byte("{broken"), 0o600); err != nil {
@@ -363,7 +368,7 @@ func TestPullKeepsOuterEnvelopeWhenStoredOneIsUnreadable(t *testing.T) {
 // 保管は済んだが、知らせる前に止まった場合のやり直し。同じ封なら、保管済みとして知らせ直す。
 func TestPullAcksAgainWhenSameEnvelopeIsAlreadyStored(t *testing.T) {
 	_, pub, _ := envelope.GenerateKey()
-	env, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0001-abcd", []byte("x"))
+	env, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0001-abcd", []byte("x"))
 	store, _ := innerstore.New(t.TempDir())
 	if err := store.Put(env); err != nil {
 		t.Fatal(err)
@@ -412,7 +417,7 @@ func TestPullTakesMoreThanOnePage(t *testing.T) {
 // 保管場所のファイルが JSON としては読めても、封の形でなければ、外向きのサーバーの封を消させない。
 func TestPullKeepsOuterEnvelopeWhenStoredOneIsNotAnEnvelope(t *testing.T) {
 	_, pub, _ := envelope.GenerateKey()
-	env, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0001-abcd", []byte("x"))
+	env, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0001-abcd", []byte("x"))
 	dir := t.TempDir()
 	store, _ := innerstore.New(dir)
 	if err := os.WriteFile(filepath.Join(dir, "order-0001-abcd.json"), []byte("{}"), 0o600); err != nil {
@@ -433,8 +438,8 @@ func TestPullKeepsOuterEnvelopeWhenStoredOneIsNotAnEnvelope(t *testing.T) {
 // 読めない保管ファイルが 1 つあっても、その後ろの注文は取り込む。
 func TestPullContinuesPastUnreadableStoredEnvelope(t *testing.T) {
 	_, pub, _ := envelope.GenerateKey()
-	broken, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0001-abcd", []byte("x"))
-	good, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0002-abcd", []byte("y"))
+	broken, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0001-abcd", []byte("x"))
+	good, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0002-abcd", []byte("y"))
 	dir := t.TempDir()
 	store, _ := innerstore.New(dir)
 	if err := os.WriteFile(filepath.Join(dir, "order-0001-abcd.json"), []byte("{broken"), 0o600); err != nil {
@@ -482,8 +487,8 @@ func TestOuterClientFollowsNoRedirect(t *testing.T) {
 // 外向きのサーバーが、1 つの注文の「取り終えた」だけを断っても、その後ろの注文は取り込む。
 func TestPullContinuesWhenAckForOneOrderIsRefused(t *testing.T) {
 	_, pub, _ := envelope.GenerateKey()
-	first, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0001-abcd", []byte("x"))
-	second, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0002-abcd", []byte("y"))
+	first, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0001-abcd", []byte("x"))
+	second, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0002-abcd", []byte("y"))
 	store, _ := innerstore.New(t.TempDir())
 	hostile := newHostileOuter(t, []puller.PendingOrder{
 		{OrderID: "order-0001-abcd", Envelope: &first},
@@ -508,8 +513,8 @@ func TestPullContinuesWhenAckForOneOrderIsRefused(t *testing.T) {
 // 合言葉が通らないときは、全部に効く失敗なので、続けずに止まる。
 func TestPullStopsWhenAckIsUnauthorized(t *testing.T) {
 	_, pub, _ := envelope.GenerateKey()
-	first, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0001-abcd", []byte("x"))
-	second, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0002-abcd", []byte("y"))
+	first, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0001-abcd", []byte("x"))
+	second, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0002-abcd", []byte("y"))
 	pending := []puller.PendingOrder{
 		{OrderID: "order-0001-abcd", Envelope: &first},
 		{OrderID: "order-0002-abcd", Envelope: &second},
@@ -534,7 +539,7 @@ func TestPullStopsWhenAckIsUnauthorized(t *testing.T) {
 // 外向きのサーバーが、いつまでも同じ封を返し続けるときは、回数の上限で止まり、エラーで知らせる。
 func TestPullStopsAtRoundLimit(t *testing.T) {
 	_, pub, _ := envelope.GenerateKey()
-	env, _ := envelope.Seal(pub, envelope.PurposeShipping, "k1", "order-0001-abcd", []byte("x"))
+	env, _ := envelope.Seal(pub, envelope.PurposeShipping, "order-202612", "order-0001-abcd", []byte("x"))
 	store, _ := innerstore.New(t.TempDir())
 	hostile := newHostileOuter(t, []puller.PendingOrder{{OrderID: "order-0001-abcd", Envelope: &env}})
 	hostile.keepAfterAck = true
@@ -559,5 +564,69 @@ func TestPullRefusesTooManyPendingInOneResponse(t *testing.T) {
 
 	if !errors.Is(err, puller.ErrResponseTooLarge) || len(result.Invalid) != 0 {
 		t.Fatalf("多すぎる預かりを処理した: %+v %v", result, err)
+	}
+}
+
+// 取り終えた知らせが届く前に発送した注文は、外向きに元の封が残る。差し替えとは分けて知らせ、外向きの封は消させる。
+func TestPullReportsLeftoverEnvelopeOfShippedOrderSeparately(t *testing.T) {
+	w := newWorld(t, 5)
+	ctx := context.Background()
+	id := w.deviceOrders(address)
+	pending, err := w.client.Pending(ctx)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("前提が成り立たない: 預かりが 1 件でない: %v", err)
+	}
+	if err := w.store.Put(*pending[0].Envelope); err != nil {
+		t.Fatal(err)
+	}
+	if _, resealed, err := w.opener.Ship(ctx, staffRequest(id)); err != nil || !resealed {
+		t.Fatalf("前提が成り立たない: 発送できない: %v", err)
+	}
+
+	result, err := puller.Pull(ctx, w.client, w.store)
+
+	if err != nil || !slices.Equal(result.AfterShip, []string{id}) || len(result.Duplicates) != 0 || len(result.Taken) != 0 {
+		t.Fatalf("発送済みの注文の封を、分けて知らせていない: %+v %v", result, err)
+	}
+	if strings.Contains(dirBytes(t, w.outerDir), `"sealed"`) {
+		t.Fatal("発送済みの注文の元の封が、外向きのサーバーに残っている")
+	}
+	if kept, _ := w.store.Get(id); !keyring.IsShipKey(kept.KeyID) {
+		t.Fatalf("保管の封が、発送用の鍵の封でなくなった: %s", kept.KeyID)
+	}
+}
+
+// 端末が封をするのは注文用の鍵だけである。ほかの名前の鍵を名乗る封は受けず、外向きにも消させない。
+func TestPullRefusesEnvelopeNotSealedWithOrderKey(t *testing.T) {
+	_, pub, _ := envelope.GenerateKey()
+	for _, keyID := range []string{"ship-202612", "k1"} {
+		env, err := envelope.Seal(pub, envelope.PurposeShipping, keyID, "order-0001-abcd", []byte("x"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		store, _ := innerstore.New(t.TempDir())
+		hostile := newHostileOuter(t, []puller.PendingOrder{{OrderID: "order-0001-abcd", Envelope: &env}})
+
+		result, err := puller.Pull(context.Background(), puller.NewOuterClient(hostile.srv.URL, innerToken), store)
+
+		if err != nil || len(result.Invalid) != 1 || len(result.Taken) != 0 || len(hostile.acked) != 0 {
+			t.Fatalf("%s: 注文用の鍵でない封を受けた: %+v %v", keyID, result, err)
+		}
+		if _, err := store.Get("order-0001-abcd"); !errors.Is(err, innerstore.ErrNotFound) {
+			t.Fatalf("%s: 注文用の鍵でない封を保管した: %v", keyID, err)
+		}
+	}
+}
+
+// 読めない注文の数の返事が、形の正しくないものなら、0 件として扱わない。
+func TestUnreadableRejectsMalformedResponse(t *testing.T) {
+	for _, body := range []string{`{}`, `{"unreadable":-1}`, `[]`, `{"unreadable":"0"}`} {
+		srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(rw, body)
+		}))
+		if n, err := puller.NewOuterClient(srv.URL, innerToken).Unreadable(context.Background()); err == nil {
+			t.Fatalf("%s: 形の正しくない返事を受け付けた: %d", body, n)
+		}
+		srv.Close()
 	}
 }

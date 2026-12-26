@@ -1,0 +1,455 @@
+package keydrop
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"sealedcheckout.example/sample/internal/envelope"
+	"sealedcheckout.example/sample/internal/innerstore"
+	"sealedcheckout.example/sample/internal/keyring"
+	"sealedcheckout.example/sample/internal/ledger"
+	"sealedcheckout.example/sample/internal/opener"
+	"sealedcheckout.example/sample/internal/outer"
+	"sealedcheckout.example/sample/internal/puller"
+)
+
+const token = "inner-token"
+
+type permitter struct{ l *ledger.Ledger }
+
+func (p permitter) Permit(_ context.Context, req ledger.Request) (ledger.Record, error) {
+	return p.l.Permit(req)
+}
+
+type world struct {
+	t       *testing.T
+	at      time.Time
+	ring    *keyring.Ring
+	store   *innerstore.Store
+	client  *puller.OuterClient
+	opener  *opener.Opener
+	server  *httptest.Server
+	keyDir  string
+	envDir  string
+	outerDB string
+	// pulled は、最後の Check が返した取り込みの結果。
+	pulled puller.Result
+	// unsure は、最後の Check が確かめられなかったこと。
+	unsure error
+}
+
+func (w *world) now() time.Time { return w.at }
+
+func date(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 10, 0, 0, 0, time.UTC) }
+
+func newWorld(t *testing.T, at time.Time) *world {
+	t.Helper()
+	w := &world{t: t, at: at, keyDir: t.TempDir(), envDir: t.TempDir(), outerDB: t.TempDir()}
+	server, err := outer.New(w.outerDB, t.TempDir(), token, w.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.server = httptest.NewServer(server.Handler())
+	t.Cleanup(w.server.Close)
+	w.client = puller.NewOuterClient(w.server.URL, token)
+	if w.ring, err = keyring.New(w.keyDir, w.now); err != nil {
+		t.Fatal(err)
+	}
+	if w.store, err = innerstore.New(w.envDir); err != nil {
+		t.Fatal(err)
+	}
+	l, err := ledger.Open(filepath.Join(t.TempDir(), "ledger.jsonl"), 100, w.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.opener = opener.New(w.ring, w.store, permitter{l})
+	w.rotate()
+	return w
+}
+
+func (w *world) rotate() {
+	w.t.Helper()
+	if _, err := Rotate(context.Background(), w.ring, w.client); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *world) call(method, path string, body, into any) int {
+	w.t.Helper()
+	raw, _ := json.Marshal(body)
+	req, _ := http.NewRequest(method, w.server.URL+path, bytes.NewReader(raw))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if into != nil {
+		if err := json.NewDecoder(resp.Body).Decode(into); err != nil {
+			w.t.Fatal(err)
+		}
+	}
+	return resp.StatusCode
+}
+
+func (w *world) publicKey() outer.PublicKey {
+	var key outer.PublicKey
+	w.call(http.MethodGet, "/api/pubkey", nil, &key)
+	return key
+}
+
+// send は端末の役。key で封をした注文を送り、注文の番号と、返事の status を返す。
+func (w *world) send(key outer.PublicKey) (string, int) {
+	w.t.Helper()
+	var issued struct {
+		OrderID string `json:"order_id"`
+	}
+	w.call(http.MethodPost, "/api/order-id", nil, &issued)
+	pub, _ := base64.StdEncoding.DecodeString(key.PublicKey)
+	plaintext, _ := json.Marshal(opener.Address{OrderID: issued.OrderID, Name: "試験 太郎", Address: "東京都千代田区 1-2-3"})
+	env, err := envelope.Seal(pub, envelope.PurposeShipping, key.KeyID, issued.OrderID, plaintext)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return issued.OrderID, w.call(http.MethodPost, "/api/orders", outer.Order{
+		OrderID: issued.OrderID, Items: []outer.Item{{SKU: "tea-001", Qty: 1}}, Prefecture: "東京都", Amount: 1200, Envelope: &env,
+	}, nil)
+}
+
+func (w *world) order() string {
+	w.t.Helper()
+	id, code := w.send(w.publicKey())
+	if code != http.StatusCreated {
+		w.t.Fatalf("注文を送れない: %d", code)
+	}
+	return id
+}
+
+func (w *world) pull() {
+	w.t.Helper()
+	if _, err := puller.Pull(context.Background(), w.client, w.store); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func request(id string) opener.Request {
+	return opener.Request{OrderID: id, Actor: "sato", Role: "shipping", Reason: "今日の出荷", Ref: "r-1"}
+}
+
+func (w *world) ship(id string) {
+	w.t.Helper()
+	if _, resealed, err := w.opener.Ship(context.Background(), request(id)); err != nil || !resealed {
+		w.t.Fatalf("発送できない: %v %v", resealed, err)
+	}
+}
+
+func (w *world) check(days int) map[string]Decision {
+	w.t.Helper()
+	list, pulled, unsure, err := Check(context.Background(), w.ring, w.client, w.store, days)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.pulled, w.unsure = pulled, unsure
+	got := map[string]Decision{}
+	for _, d := range list {
+		got[d.Name] = d
+	}
+	return got
+}
+
+func (w *world) drop(days int) []string {
+	w.t.Helper()
+	list, pulled, unsure, err := Check(context.Background(), w.ring, w.client, w.store, days)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.pulled, w.unsure = pulled, unsure
+	dropped, err := Apply(w.ring, list)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return dropped
+}
+
+// この段で示したいこと: 封の写しが残っていても、鍵を捨てた後は開けない。
+func TestCopiedEnvelopesCannotBeOpenedAfterKeysAreDropped(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	copyOfOrder, err := w.store.Get(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 1, 5)
+	w.ship(id)
+	copyOfShip, err := w.store.Get(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copies := []envelope.Envelope{copyOfOrder, copyOfShip}
+	// 前提: 捨てる前は、どちらの写しも開ける。
+	for _, env := range copies {
+		priv, err := w.ring.PrivateKey(env.KeyID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := envelope.Open(priv, env); err != nil {
+			t.Fatalf("前提が成り立たない: 捨てる前の写しを開けない (%s): %v", env.KeyID, err)
+		}
+	}
+
+	// 捨てる前の鍵の中身を控える。途中で止まったときに残る、書きかけの写しも置いておく。
+	secrets := map[string]string{}
+	for _, env := range copies {
+		raw, err := os.ReadFile(filepath.Join(w.keyDir, env.KeyID+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var stored struct {
+			PrivateKey string `json:"private_key"`
+		}
+		if err := json.Unmarshal(raw, &stored); err != nil || stored.PrivateKey == "" {
+			t.Fatalf("前提が成り立たない: 鍵の中身を読めない: %v", err)
+		}
+		secrets[env.KeyID] = stored.PrivateKey
+		if err := os.WriteFile(filepath.Join(w.keyDir, ".key-left-"+env.KeyID), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	w.at = date(2027, 5, 2) // 1 月の末日から 90 日が過ぎた後
+	dropped := w.drop(90)
+
+	if !slices.Equal(dropped, []string{"order-202612", "ship-202701"}) {
+		t.Fatalf("捨てた鍵が違う: %v", dropped)
+	}
+	for _, env := range copies {
+		if _, err := w.ring.PrivateKey(env.KeyID); !errors.Is(err, keyring.ErrDestroyed) {
+			t.Fatalf("捨てた鍵がまだ使える (%s): %v", env.KeyID, err)
+		}
+	}
+	// 鍵の置き場のどのファイルにも (書きかけの写しを含む)、捨てた鍵の中身が無い。
+	entries, err := os.ReadDir(w.keyDir)
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("前提が成り立たない: 鍵の置き場を読めない: %v", err)
+	}
+	for _, entry := range entries {
+		raw, err := os.ReadFile(filepath.Join(w.keyDir, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, secret := range secrets {
+			if strings.Contains(string(raw), secret) {
+				t.Fatalf("捨てた鍵 %s の中身が、%s に残っている", name, entry.Name())
+			}
+		}
+	}
+	if _, err := w.opener.Open(context.Background(), request(id)); !errors.Is(err, keyring.ErrDestroyed) {
+		t.Fatalf("鍵を捨てた注文の届け先を開いた: %v", err)
+	}
+}
+
+func TestShipKeyIsKeptUntilLastDayAndDroppedAfter(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+
+	w.at = time.Date(2027, 3, 31, 23, 59, 59, 0, time.UTC)
+	if d := w.check(90)["ship-202612"]; d.Drop || d.Name == "" {
+		t.Fatalf("期限の前日に捨てると決めた: %+v", d)
+	}
+	w.at = time.Date(2027, 4, 1, 0, 0, 0, 0, time.UTC)
+	if d := w.check(180)["ship-202612"]; d.Drop || d.Name == "" {
+		t.Fatalf("180 日の店で、90 日で捨てると決めた: %+v", d)
+	}
+	if d := w.check(90)["ship-202612"]; !d.Drop {
+		t.Fatalf("期限が来たのに捨てないと決めた: %+v", d)
+	}
+}
+
+func TestOrderKeyIsKeptWhileAnyOrderIsUnshipped(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	shipped, waiting := w.order(), w.order()
+	w.pull()
+	w.ship(shipped)
+	if d := w.check(90)["order-202612"]; d.Drop || d.Name == "" {
+		t.Fatalf("今月の注文用の鍵を捨てると決めた: %+v", d)
+	}
+	w.at = date(2027, 1, 5)
+
+	d := w.check(90)["order-202612"]
+	if d.Drop || !slices.Equal(d.Orders, []string{waiting}) {
+		t.Fatalf("未発送の注文があるのに捨てると決めたか、番号が違う: %+v", d)
+	}
+	w.ship(waiting)
+	if d := w.check(90)["order-202612"]; !d.Drop {
+		t.Fatalf("全部発送したのに捨てない: %+v", d)
+	}
+}
+
+// 外向きのサーバーがまだ預かっている前の月の封は、判断の前に取り込む。
+func TestOrderKeyIsKeptForEnvelopeStillAtOuter(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 31))
+	id := w.order()
+	w.at = date(2027, 1, 1)
+
+	d := w.check(90)["order-202612"]
+
+	if d.Drop || !slices.Equal(d.Orders, []string{id}) {
+		t.Fatalf("外向きに封が残っていた注文を見落とした: %+v", d)
+	}
+	if !slices.Equal(w.pulled.Taken, []string{id}) {
+		t.Fatalf("調べるときの取り込みの結果を返していない: %+v", w.pulled)
+	}
+}
+
+func TestOuterRefusesOldKeyAfterCheck(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 31))
+	oldKey := w.publicKey()
+	w.at = date(2027, 1, 1)
+	w.check(90)
+
+	if _, code := w.send(oldKey); code != http.StatusBadRequest {
+		t.Fatal("切り替えた後に、前の月の鍵の封を受けた")
+	}
+	if _, code := w.send(w.publicKey()); code != http.StatusCreated {
+		t.Fatalf("新しい鍵の封を受けない: %d", code)
+	}
+}
+
+// 取り込めない封が外向きに残っていれば、その封の鍵は分からない。注文用の鍵は捨てない。
+func TestOrderKeyIsKeptWhenOuterHoldsEnvelopeThatCannotBeTaken(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	path := filepath.Join(w.outerDB, "orders", id+".json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 版の数字を変えて、内側が「形が正しくない」と断る封にする。
+	broken := strings.Replace(string(raw), `"v":1`, `"v":9`, 1)
+	if broken == string(raw) {
+		t.Fatal("前提が成り立たない: 封を壊せていない")
+	}
+	if err := os.WriteFile(path, []byte(broken), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 1, 5)
+
+	d := w.check(90)["order-202612"]
+
+	if d.Drop || !strings.Contains(d.Why, "取り込めない封") {
+		t.Fatalf("外向きに封が残っているのに捨てると決めた: %+v", d)
+	}
+}
+
+// 外向きのサーバーが読めない注文は、預かりの一覧に出ない。その封の鍵は分からないので、注文用の鍵は捨てない。
+func TestOrderKeyIsKeptWhenOuterHasUnreadableOrderFile(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	if err := os.WriteFile(filepath.Join(w.outerDB, "orders", id+".json"), []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 1, 5)
+
+	d := w.check(90)["order-202612"]
+
+	if d.Drop || !strings.Contains(d.Why, "読めない注文") {
+		t.Fatalf("外向きに読めない注文があるのに捨てると決めた: %+v", d)
+	}
+}
+
+func TestOnlyShipKeysAreDroppedWhenOuterIsDown(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	w.server.Close()
+	w.at = date(2027, 6, 1)
+
+	if dropped := w.drop(90); !slices.Equal(dropped, []string{"ship-202612"}) {
+		t.Fatalf("外向きに届かないときに捨てた鍵が違う: %v", dropped)
+	}
+	if w.unsure == nil {
+		t.Fatal("外向きに届かなかったことを、呼ぶ側に返していない")
+	}
+}
+
+func TestOrderKeyIsKeptWhenStoredEnvelopeIsUnreadable(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	if err := os.WriteFile(filepath.Join(w.envDir, "order-0001-abcd.json"), []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.at = date(2027, 1, 5)
+
+	if d := w.check(90)["order-202612"]; d.Drop || d.Name == "" {
+		t.Fatalf("読めない封があるのに捨てると決めた: %+v", d)
+	}
+}
+
+// 発送用の鍵が 1 つも無いときも、日数の打ち間違いを黙って通さない。
+func TestCheckRejectsBadDaysWithoutShipKeys(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	for _, days := range []int{0, -1, keyring.MaxRetentionDays + 1} {
+		if _, _, _, err := Check(context.Background(), w.ring, w.client, w.store, days); !errors.Is(err, keyring.ErrBadDays) {
+			t.Fatalf("%d 日を受け付けた: %v", days, err)
+		}
+	}
+}
+
+// 前の回が、捨てたと記録した後、ファイルを消す前に止まった鍵は、期限の前でも消す。
+func TestKeyRecordedAsDestroyedIsRemovedEvenBeforeDue(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	w.at = date(2027, 1, 5)
+	if d := w.check(90)["ship-202612"]; d.Drop || d.Name == "" || w.unsure != nil {
+		t.Fatalf("前提が成り立たない: 期限の前の鍵を捨てると決めた: %+v %v", d, w.unsure)
+	}
+	record := `{"key_id":"ship-202612","time":"2027-01-05T10:00:00Z"}` + "\n"
+	if err := os.WriteFile(filepath.Join(w.keyDir, "destroyed.jsonl"), []byte(record), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	dropped := w.drop(90)
+
+	// 注文用の鍵は、月が過ぎて全部発送したので、ふつうの判断で捨てる。
+	if !slices.Equal(dropped, []string{"order-202612", "ship-202612"}) {
+		t.Fatalf("消し残した鍵を消していない: %v", dropped)
+	}
+	if _, err := os.Stat(filepath.Join(w.keyDir, "ship-202612.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("消し残した鍵のファイルが残っている: %v", err)
+	}
+}
+
+func TestCheckAloneDropsNothingAndRejectsBadDays(t *testing.T) {
+	w := newWorld(t, date(2026, 12, 20))
+	id := w.order()
+	w.pull()
+	w.ship(id)
+	w.at = date(2027, 6, 1)
+
+	if got := w.check(90); !got["ship-202612"].Drop || !got["order-202612"].Drop {
+		t.Fatalf("前提が成り立たない: 捨てると決めた鍵が無い: %+v", got)
+	}
+	for _, name := range []string{"ship-202612", "order-202612"} {
+		if _, err := w.ring.PrivateKey(name); err != nil {
+			t.Fatalf("調べただけなのに鍵が使えない: %v", err)
+		}
+	}
+	if _, _, _, err := Check(context.Background(), w.ring, w.client, w.store, 0); !errors.Is(err, keyring.ErrBadDays) {
+		t.Fatalf("0 日を受け付けた: %v", err)
+	}
+}

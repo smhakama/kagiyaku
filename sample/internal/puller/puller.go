@@ -19,6 +19,7 @@ import (
 
 	"sealedcheckout.example/sample/internal/envelope"
 	"sealedcheckout.example/sample/internal/innerstore"
+	"sealedcheckout.example/sample/internal/keyring"
 )
 
 const (
@@ -131,6 +132,22 @@ func (c *OuterClient) Ack(ctx context.Context, orderID string) error {
 	return err
 }
 
+// Unreadable は、外向きのサーバーが読めなかった注文のファイルの数を取る。
+// 読めない注文は預かりの一覧に出ないので、一覧が空でも「残りは無い」とは言えない。
+func (c *OuterClient) Unreadable(ctx context.Context) (int, error) {
+	raw, err := c.call(ctx, http.MethodGet, "/inner/unreadable", nil, http.StatusOK)
+	if err != nil {
+		return 0, err
+	}
+	var body struct {
+		Unreadable *int `json:"unreadable"`
+	}
+	if err := json.Unmarshal(raw, &body); err != nil || body.Unreadable == nil || *body.Unreadable < 0 {
+		return 0, errors.New("puller: 読めない注文の数の返事を読めない")
+	}
+	return *body.Unreadable, nil
+}
+
 // SetStatus は、注文の状態だけを外向きのサーバーへ返す。
 func (c *OuterClient) SetStatus(ctx context.Context, orderID, status string) error {
 	body := map[string]string{"order_id": orderID, "status": status}
@@ -143,6 +160,7 @@ type Result struct {
 	Taken         []string // 内側に保管した注文
 	AlreadyStored []string // 前の回に保管済みだった注文 (同じ封。知らせる途中で止まった後のやり直し)
 	Duplicates    []string // 同じ番号で別の封が来たので、受けなかった注文
+	AfterShip     []string // 発送して封をし直した後に、外向きに封が残っていた注文 (受けずに、外向きの封を消させた)
 	Invalid       []string // 形が正しくないので、受けなかった注文
 	Failed        []string // 保管できなかった・保管済みの封を読めなかったので、外向きに残した注文
 	AckFailed     []string // 保管はしたが、取り終えたことを知らせられなかった注文 (外向きに封が残っている)
@@ -153,6 +171,7 @@ func (r Result) merge(other Result) Result {
 		Taken:         slices.Concat(r.Taken, other.Taken),
 		AlreadyStored: slices.Concat(r.AlreadyStored, other.AlreadyStored),
 		Duplicates:    slices.Concat(r.Duplicates, other.Duplicates),
+		AfterShip:     slices.Concat(r.AfterShip, other.AfterShip),
 		Invalid:       slices.Concat(r.Invalid, other.Invalid),
 		Failed:        slices.Concat(r.Failed, other.Failed),
 		AckFailed:     slices.Concat(r.AckFailed, other.AckFailed),
@@ -162,6 +181,10 @@ func (r Result) merge(other Result) Result {
 // storeOne は封 1 つを保管場所へ移し、外向きのサーバーに消してよいかを返す。
 func storeOne(store *innerstore.Store, order PendingOrder) (Result, bool, error) {
 	if order.Envelope == nil || order.Envelope.OrderID != order.OrderID || envelope.Validate(*order.Envelope) != nil { // 守り:外向きを信用しない
+		return Result{Invalid: []string{order.OrderID}}, false, nil
+	}
+	// 端末が封をするのは、注文用の鍵だけである。ほかの名前の鍵の封は受けない。
+	if !keyring.IsOrderKey(order.Envelope.KeyID) { // 守り:注文用の鍵の封だけ受ける
 		return Result{Invalid: []string{order.OrderID}}, false, nil
 	}
 	err := store.Put(*order.Envelope)
@@ -183,6 +206,11 @@ func storeOne(store *innerstore.Store, order PendingOrder) (Result, bool, error)
 	}
 	if kept == *order.Envelope {
 		return Result{AlreadyStored: []string{order.OrderID}}, true, nil
+	}
+	// 発送のときに封をし直した後は、保管の封が元の封と違う。取り終えた知らせが届く前に発送した場合に起きる。
+	// 差し替えの知らせと分けて数える。
+	if keyring.IsShipKey(kept.KeyID) { // 守り:発送済みの注文の封
+		return Result{AfterShip: []string{order.OrderID}}, true, nil
 	}
 	return Result{Duplicates: []string{order.OrderID}}, true, nil
 }

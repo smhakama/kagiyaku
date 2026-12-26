@@ -2,7 +2,6 @@ package opener
 
 import (
 	"context"
-	"crypto/hpke"
 	"encoding/json"
 	"errors"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 
 	"sealedcheckout.example/sample/internal/envelope"
 	"sealedcheckout.example/sample/internal/innerstore"
+	"sealedcheckout.example/sample/internal/keyring"
 	"sealedcheckout.example/sample/internal/ledger"
 )
 
@@ -32,9 +32,14 @@ func (p *downPermitter) Permit(context.Context, ledger.Request) (ledger.Record, 
 	return ledger.Record{}, ledger.ErrUnavailable
 }
 
+// testClock は、試験の中で月を進めるための時計。
+type testClock struct{ t time.Time }
+
+func (c *testClock) now() time.Time { return c.t }
+
 type fixture struct {
-	priv       hpke.PrivateKey
-	pub        []byte
+	clock      *testClock
+	keys       *keyring.Ring
 	store      *innerstore.Store
 	ledger     *ledger.Ledger
 	ledgerPath string
@@ -42,7 +47,8 @@ type fixture struct {
 
 func newFixture(t *testing.T, limit int) fixture {
 	t.Helper()
-	priv, pub, err := envelope.GenerateKey()
+	clock := &testClock{time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC)}
+	keys, err := keyring.New(t.TempDir(), clock.now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,11 +57,11 @@ func newFixture(t *testing.T, limit int) fixture {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "ledger.jsonl")
-	l, err := ledger.Open(path, limit, func() time.Time { return time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC) })
+	l, err := ledger.Open(path, limit, clock.now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fixture{priv: priv, pub: pub, store: store, ledger: l, ledgerPath: path}
+	return fixture{clock: clock, keys: keys, store: store, ledger: l, ledgerPath: path}
 }
 
 func (f fixture) put(t *testing.T, id string, content any) {
@@ -64,7 +70,11 @@ func (f fixture) put(t *testing.T, id string, content any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env, err := envelope.Seal(f.pub, envelope.PurposeShipping, "k1", id, raw)
+	name, pub, err := f.keys.Current(keyring.KindOrder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := envelope.Seal(pub, envelope.PurposeShipping, name, id, raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +94,7 @@ func staff(id string) Request {
 func TestOpenReturnsAddressAndLeavesRecord(t *testing.T) {
 	f := newFixture(t, 5)
 	f.put(t, orderID, goodAddress(orderID))
-	o := New(f.priv, f.store, localPermitter{f.ledger})
+	o := New(f.keys, f.store, localPermitter{f.ledger})
 
 	got, err := o.Open(context.Background(), staff(orderID))
 
@@ -104,7 +114,7 @@ func TestOpenDoesNotOpenWhenLedgerIsDown(t *testing.T) {
 	f := newFixture(t, 5)
 	f.put(t, orderID, goodAddress(orderID))
 	down := &downPermitter{}
-	o := New(f.priv, f.store, down)
+	o := New(f.keys, f.store, down)
 
 	got, err := o.Open(context.Background(), staff(orderID))
 
@@ -125,7 +135,7 @@ func TestOpenStopsAtDailyLimit(t *testing.T) {
 	for _, id := range ids {
 		f.put(t, id, goodAddress(id))
 	}
-	o := New(f.priv, f.store, localPermitter{f.ledger})
+	o := New(f.keys, f.store, localPermitter{f.ledger})
 	for _, id := range ids[:2] {
 		if _, err := o.Open(context.Background(), staff(id)); err != nil {
 			t.Fatal(err)
@@ -145,7 +155,7 @@ func TestOpenStopsAtDailyLimit(t *testing.T) {
 func TestOpenRequiresReasonAndRefForStaff(t *testing.T) {
 	f := newFixture(t, 5)
 	f.put(t, orderID, goodAddress(orderID))
-	o := New(f.priv, f.store, localPermitter{f.ledger})
+	o := New(f.keys, f.store, localPermitter{f.ledger})
 	req := staff(orderID)
 	req.Ref = ""
 
@@ -160,7 +170,7 @@ func TestOpenRequiresReasonAndRefForStaff(t *testing.T) {
 func TestOpenRejectsContentForAnotherOrder(t *testing.T) {
 	f := newFixture(t, 5)
 	f.put(t, orderID, goodAddress("order-9999-zzzz"))
-	o := New(f.priv, f.store, localPermitter{f.ledger})
+	o := New(f.keys, f.store, localPermitter{f.ledger})
 
 	got, err := o.Open(context.Background(), staff(orderID))
 
@@ -184,7 +194,7 @@ func TestOpenRejectsMaliciousContent(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t, 5)
 			f.put(t, orderID, content)
-			o := New(f.priv, f.store, localPermitter{f.ledger})
+			o := New(f.keys, f.store, localPermitter{f.ledger})
 
 			got, err := o.Open(context.Background(), staff(orderID))
 
@@ -198,11 +208,97 @@ func TestOpenRejectsMaliciousContent(t *testing.T) {
 func TestOpenUnknownOrderDoesNotAskLedger(t *testing.T) {
 	f := newFixture(t, 5)
 	down := &downPermitter{}
-	o := New(f.priv, f.store, down)
+	o := New(f.keys, f.store, down)
 
 	_, err := o.Open(context.Background(), staff("order-9999-zzzz"))
 
 	if !errors.Is(err, innerstore.ErrNotFound) || down.calls != 0 {
 		t.Fatalf("無い注文で許可を求めた: err=%v calls=%d", err, down.calls)
+	}
+}
+
+func TestShipResealsWithShipMonthKeyAndLeavesOneRecord(t *testing.T) {
+	f := newFixture(t, 5)
+	f.put(t, orderID, goodAddress(orderID))
+	before, _ := f.store.Get(orderID)
+	f.clock.t = time.Date(2027, 1, 5, 10, 0, 0, 0, time.UTC) // 注文の次の月に発送する
+	o := New(f.keys, f.store, localPermitter{f.ledger})
+
+	got, resealed, err := o.Ship(context.Background(), staff(orderID))
+
+	if err != nil || !resealed || got != goodAddress(orderID) {
+		t.Fatalf("発送できない: %+v %v %v", got, resealed, err)
+	}
+	after, err := f.store.Get(orderID)
+	if err != nil || before.KeyID != "order-202612" || after.KeyID != "ship-202701" || after.Sealed == before.Sealed {
+		t.Fatalf("発送の月の鍵で封をし直していない: %s → %s %v", before.KeyID, after.KeyID, err)
+	}
+	if n, verr := ledger.VerifyFile(f.ledgerPath); verr != nil || n != 1 {
+		t.Fatalf("記録が 1 件になっていない: n=%d err=%v", n, verr)
+	}
+	// し直した封の中身が、元と同じであること。
+	if again, err := o.Open(context.Background(), staff(orderID)); err != nil || again != got {
+		t.Fatalf("し直した封の中身が違う: %+v %v", again, err)
+	}
+}
+
+// 2 度目の発送で封をし直すと、鍵を捨てる時期が延びてしまう。
+func TestShipAgainDoesNotExtendLifetime(t *testing.T) {
+	f := newFixture(t, 5)
+	f.put(t, orderID, goodAddress(orderID))
+	o := New(f.keys, f.store, localPermitter{f.ledger})
+	if _, _, err := o.Ship(context.Background(), staff(orderID)); err != nil {
+		t.Fatal(err)
+	}
+	first, _ := f.store.Get(orderID)
+	f.clock.t = time.Date(2027, 2, 1, 10, 0, 0, 0, time.UTC)
+
+	got, resealed, err := o.Ship(context.Background(), staff(orderID))
+
+	if err != nil || resealed || got != goodAddress(orderID) {
+		t.Fatalf("2 度目の発送の返事が違う: %+v %v %v", got, resealed, err)
+	}
+	if second, _ := f.store.Get(orderID); second != first {
+		t.Fatalf("2 度目の発送で封をし直した: %s", second.KeyID)
+	}
+}
+
+// failingStore は、置き換えに失敗する保管場所。
+type failingStore struct {
+	*innerstore.Store
+	calls int
+}
+
+func (s *failingStore) Replace(_, _ envelope.Envelope) error {
+	s.calls++
+	return errors.New("書けない")
+}
+
+func TestShipDoesNotHandOverAddressWhenResealFails(t *testing.T) {
+	f := newFixture(t, 5)
+	f.put(t, orderID, goodAddress(orderID))
+	store := &failingStore{Store: f.store}
+	o := New(f.keys, store, localPermitter{f.ledger})
+
+	got, resealed, err := o.Ship(context.Background(), staff(orderID))
+
+	if !errors.Is(err, ErrNotResealed) || resealed || got != (Address{}) || store.calls != 1 {
+		t.Fatalf("封をし直せないのに届け先を渡した: %+v %v %v calls=%d", got, resealed, err, store.calls)
+	}
+}
+
+func TestShipDoesNothingWhenLedgerIsDown(t *testing.T) {
+	f := newFixture(t, 5)
+	f.put(t, orderID, goodAddress(orderID))
+	before, _ := f.store.Get(orderID)
+	down := &downPermitter{}
+
+	got, _, err := New(f.keys, f.store, down).Ship(context.Background(), staff(orderID))
+
+	if !errors.Is(err, ErrNotPermitted) || got != (Address{}) || down.calls != 1 {
+		t.Fatalf("許可が無いのに発送した: %v calls=%d", err, down.calls)
+	}
+	if after, _ := f.store.Get(orderID); after != before {
+		t.Fatal("許可が無いのに封が変わった")
 	}
 }

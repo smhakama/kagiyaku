@@ -196,7 +196,7 @@ func validateOrder(order Order, current PublicKey) error {
 	if order.Envelope.OrderID != order.OrderID { // 守り:封と注文の番号
 		return errInvalid
 	}
-	if order.Envelope.KeyID != current.KeyID {
+	if order.Envelope.KeyID != current.KeyID { // 守り:今の鍵の封だけ受ける
 		return errInvalid
 	}
 	if !slices.Contains(prefectures, order.Prefecture) {
@@ -402,6 +402,37 @@ func (s *Server) pendingOrders() ([]Order, error) {
 	return pending, nil
 }
 
+// unreadableOrders は、読めない注文のファイルの数を返す。
+// 読めない注文は預かりの一覧に出ない。内側が「残りは無い」と見誤らないように、数を知らせる。
+func (s *Server) unreadableOrders() (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	entries, err := os.ReadDir(filepath.Join(s.dataDir, "orders"))
+	if err != nil {
+		return 0, err
+	}
+	count := 0
+	for _, entry := range entries {
+		id, ok := strings.CutSuffix(entry.Name(), ".json")
+		if !ok {
+			continue
+		}
+		if _, err := s.loadOrder(id); err != nil {
+			count++
+		}
+	}
+	return count, nil
+}
+
+func (s *Server) handleUnreadable(w http.ResponseWriter, _ *http.Request) {
+	count, err := s.unreadableOrders()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"unreadable": count})
+}
+
 func (s *Server) handlePending(w http.ResponseWriter, _ *http.Request) {
 	pending, err := s.pendingOrders()
 	if err != nil {
@@ -526,6 +557,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("PUT /inner/pubkey", s.requireInner(s.handlePutPublicKey))
 	mux.HandleFunc("GET /inner/pending", s.requireInner(s.handlePending))
+	mux.HandleFunc("GET /inner/unreadable", s.requireInner(s.handleUnreadable))
 	mux.HandleFunc("POST /inner/ack", s.requireInner(s.handleAck))
 	mux.HandleFunc("POST /inner/status", s.requireInner(s.handleStatus))
 

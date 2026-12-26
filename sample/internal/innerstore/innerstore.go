@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"sealedcheckout.example/sample/internal/envelope"
@@ -23,6 +24,7 @@ var (
 	ErrDuplicate = errors.New("innerstore: 同じ注文の番号の封がすでにある")
 	ErrNotFound  = errors.New("innerstore: その注文の封が無い")
 	ErrCorrupt   = errors.New("innerstore: 保管してある封の形が正しくない")
+	ErrChanged   = errors.New("innerstore: 置き換える相手の封が、保管してある封と違う")
 )
 
 // Store は封をファイルで保管する。1 つの注文に 1 つのファイル。
@@ -58,6 +60,24 @@ func (s *Store) path(orderID string) string {
 	return filepath.Join(s.dir, orderID+".json")
 }
 
+// writeTemp は、封を別の名前で書き終えて、その名前を返す。使い終えたら、呼ぶ側が消す。
+func (s *Store) writeTemp(env envelope.Envelope) (string, error) {
+	raw, err := json.Marshal(env)
+	if err != nil {
+		return "", err
+	}
+	tmp, err := os.CreateTemp(s.dir, ".incoming-*")
+	if err != nil {
+		return "", fmt.Errorf("innerstore: 封を書けない: %w", err)
+	}
+	_, writeErr := tmp.Write(raw)
+	if err := errors.Join(writeErr, tmp.Sync(), tmp.Close()); err != nil {
+		os.Remove(tmp.Name())
+		return "", fmt.Errorf("innerstore: 封を書けない: %w", err)
+	}
+	return tmp.Name(), nil
+}
+
 // Put は封を保管する。同じ注文の番号の封が 2 度来たら受けない。前の封は書き換えない。
 //
 // 書きかけのファイルを残さないために、いったん別の名前で書き終えてから、注文の番号の名前を付ける。
@@ -66,27 +86,11 @@ func (s *Store) Put(env envelope.Envelope) error {
 	if err := envelope.Validate(env); err != nil {
 		return err
 	}
-	raw, err := json.Marshal(env)
+	tmpName, err := s.writeTemp(env)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(s.dir, ".incoming-*")
-	if err != nil {
-		return fmt.Errorf("innerstore: 封を書けない: %w", err)
-	}
-	tmpName := tmp.Name()
 	defer os.Remove(tmpName)
-	if _, err := tmp.Write(raw); err != nil {
-		tmp.Close()
-		return fmt.Errorf("innerstore: 封を書けない: %w", err)
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return fmt.Errorf("innerstore: 封を書けない: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("innerstore: 封を書けない: %w", err)
-	}
 	// Link は、同じ名前のファイルがすでにあれば失敗する。前の封を書き換えない。
 	if err := os.Link(tmpName, s.path(env.OrderID)); err != nil {
 		if errors.Is(err, os.ErrExist) {
@@ -95,6 +99,52 @@ func (s *Store) Put(env envelope.Envelope) error {
 		return fmt.Errorf("innerstore: 封を置けない: %w", err)
 	}
 	return s.Sync()
+}
+
+// Replace は、保管してある封 old を、封をし直した next に置き換える。old は残らない。
+// 名前の付け替え 1 回で置き換えるので、途中で止まっても、old か next のどちらかが残る。
+func (s *Store) Replace(old, next envelope.Envelope) error {
+	if err := envelope.Validate(next); err != nil {
+		return err
+	}
+	kept, err := s.Get(old.OrderID)
+	if err != nil {
+		return err
+	}
+	if kept != old || next.OrderID != old.OrderID { // 守り:置き換える相手
+		return ErrChanged
+	}
+	tmpName, err := s.writeTemp(next)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmpName)
+	if err := os.Rename(tmpName, s.path(old.OrderID)); err != nil {
+		return fmt.Errorf("innerstore: 封を置き換えられない: %w", err)
+	}
+	return s.Sync()
+}
+
+// OrdersByKey は、保管してある封を、封をした鍵の名前ごとに分けて、注文の番号を返す。
+// 読めない封が 1 つでもあれば、エラーにする (その封の鍵が分からないまま、鍵を捨てさせないため)。
+func (s *Store) OrdersByKey() (map[string][]string, error) {
+	entries, err := os.ReadDir(s.dir)
+	if err != nil {
+		return nil, fmt.Errorf("innerstore: 保管場所を読めない: %w", err)
+	}
+	byKey := map[string][]string{}
+	for _, entry := range entries {
+		id, ok := strings.CutSuffix(entry.Name(), ".json")
+		if !ok {
+			continue
+		}
+		env, err := s.Get(id)
+		if err != nil { // 守り:読めない封を飛ばさない
+			return nil, fmt.Errorf("innerstore: 封 %q を読めない: %w", id, err)
+		}
+		byKey[env.KeyID] = append(byKey[env.KeyID], id)
+	}
+	return byKey, nil
 }
 
 // Sync は、封を置いたことを、保管場所ごと記憶装置に書き切る。

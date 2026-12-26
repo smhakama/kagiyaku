@@ -51,9 +51,8 @@ for pid in "${PIDS[@]}"; do
   kill -0 "$pid" 2>/dev/null || fail "起こしたサーバーが止まっている。ポートが使われていないかを確かめる"
 done
 
-bin/inner init >/dev/null
-bin/inner publish-key >/dev/null
-[ "$(stat -c %a "$ROOT/inner/keys/current.json")" = "600" ] || fail "鍵のファイルの権限が 600 でない"
+bin/inner rotate >/dev/null
+[ "$(stat -c %a "$ROOT"/inner/keys/order-*.json)" = "600" ] || fail "鍵のファイルの権限が 600 でない"
 ok "鍵を作り、公開鍵を届けた"
 
 order() { (cd web && node interop/order.mjs "$SC_OUTER_URL" "$1" "$2"); }
@@ -105,6 +104,25 @@ ok "担当者の上限 (2 件) で止まり、断った求めも記録に残っ�
 
 open_as "$ID3" suzuki >/dev/null || fail "別の担当者まで止まった"
 ok "別の担当者は開けた"
+
+# 発送: 発送用の鍵で封をし直し、元の封を残さない。
+grep -q '"key_id":"order-' "$ROOT/inner/envelopes/$ID3.json" || fail "前提: 発送の前の封が、注文用の鍵の封ではない"
+OLD_SEALED="$(grep -oE '"sealed":"[^"]+"' "$ROOT/inner/envelopes/$ID3.json")"
+SHIPPED="$(bin/inner ship -order "$ID3" -actor suzuki -role shipping -reason "今日の出荷" -ref "ship-e2e")" || fail "発送できない"
+grep -q "$MARKER" <<<"$SHIPPED" || fail "発送のときに、届け先が渡らない"
+grep -q '"key_id":"ship-' "$ROOT/inner/envelopes/$ID3.json" || fail "発送用の鍵で封をし直していない"
+grep -rqF "$OLD_SEALED" "$ROOT/inner" "$ROOT/outer" && fail "元の封が残っている"
+no_plaintext "発送の後"
+ok "発送のときに、発送用の鍵で封をし直し、元の封を消した"
+
+# 今月の鍵は、-yes を付けても捨てない。期限が来た鍵を捨てることは、Go の試験で時計を進めて確かめる。
+[ "$(find "$ROOT/inner/keys" -name '*-*.json' | wc -l)" = 2 ] || fail "前提: 鍵が 2 つ (注文用と発送用) でない"
+if bin/inner drop-keys -yes >/dev/null 2>"$ROOT/nodays.err"; then fail "日数を明示せずに、捨てる命令が通った"; fi
+grep -q "日数を明示" "$ROOT/nodays.err" || fail "断った理由が、日数の明示ではない: $(cat "$ROOT/nodays.err")"
+DROP="$(bin/inner drop-keys -yes -days 90)" || fail "鍵を調べられない"
+[ "$(grep -c '^残す: ' <<<"$DROP")" = 2 ] && grep -q "捨てた鍵: 0 個" <<<"$DROP" || fail "今月の鍵を残していない: $DROP"
+[ "$(find "$ROOT/inner/keys" -name '*-*.json' | wc -l)" = 2 ] || fail "今月の鍵を捨てた"
+ok "今月の鍵は、捨てる命令を出しても残った"
 
 ID4="$(order "試験 三郎" "福岡県福岡市 $MARKER")"
 bin/inner pull >/dev/null
