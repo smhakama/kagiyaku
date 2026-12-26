@@ -86,7 +86,7 @@ func New(dir string, now func() time.Time) (*Ring, error) {
 	if err == nil {
 		return nil, ErrOldLayout
 	}
-	if !errors.Is(err, os.ErrNotExist) {
+	if !errors.Is(err, os.ErrNotExist) { // 守り:第 1 段の鍵を調べられなければ始めない
 		return nil, fmt.Errorf("keyring: 第 1 段の鍵が残っていないかを調べられない: %w", err)
 	}
 	// 前に途中で止まったときの書きかけ (秘密鍵の写し) を消す。いま書いている最中のものは消さない。

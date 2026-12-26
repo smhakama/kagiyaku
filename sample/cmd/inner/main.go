@@ -202,7 +202,8 @@ func dropKeys(ctx context.Context, args []string) error {
 	// 調べるときにも封を取り込む。差し替えの兆しなどを、pull と同じ形で出す。
 	printPullResult(report.Pulled)
 	if err != nil {
-		return err
+		// 途中で止まっても、確かめられなかったことと、受けなかった封は、知らせる。
+		return errors.Join(err, report.Unsure, refused(report.Pulled))
 	}
 	for _, d := range report.Decisions {
 		label := "残す"
@@ -214,7 +215,9 @@ func dropKeys(ctx context.Context, args []string) error {
 			fmt.Printf("  未発送: %q\n", id)
 		}
 	}
-	return finishDrop(os.Stdout, yes, report.Unsure, func() ([]string, error) { return keydrop.Apply(ring, report.Decisions) })
+	err = finishDrop(os.Stdout, yes, report.Unsure, func() ([]string, error) { return keydrop.Apply(ring, report.Decisions) })
+	// 調べるときの取り込みで受けなかった封も、pull と同じに、失敗として知らせる。
+	return errors.Join(err, refused(report.Pulled))
 }
 
 // finishDrop は、-yes のときだけ鍵を捨て、結果を出す。
@@ -230,7 +233,7 @@ func finishDrop(out io.Writer, yes bool, unsure error, apply func() ([]string, e
 	}
 	// 切り替えか取り込みが途中で失敗していたら、成功として終わらない。
 	if unsure != nil {
-		unsure = fmt.Errorf("鍵の切り替えか封の取り込みを、確かめられなかった。注文用の鍵は残した: %w", unsure)
+		unsure = fmt.Errorf("鍵の切り替えか封の取り込みを、確かめられなかった。過去の月の注文用の鍵は、新しく捨てると決めていない: %w", unsure)
 	}
 	return errors.Join(applyErr, unsure)
 }

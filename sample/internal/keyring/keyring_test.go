@@ -377,3 +377,18 @@ func TestNewKeepsFreshHalfWrittenFiles(t *testing.T) {
 		t.Fatalf("いま書いている最中かもしれない書きかけを消した: %v", err)
 	}
 }
+
+func TestNewFailsWhenFirstStageLayoutCannotBeChecked(t *testing.T) {
+	dir := t.TempDir()
+	loop := filepath.Join(dir, "current.json")
+	// 自分自身を指すリンクは、たどれない (「無い」とは違う失敗になる)。
+	if err := os.Symlink(loop, loop); err != nil {
+		t.Skipf("リンクを作れない: %v", err)
+	}
+
+	_, err := New(dir, time.Now)
+
+	if err == nil || errors.Is(err, ErrOldLayout) {
+		t.Fatalf("第 1 段の鍵が残っていないかを調べられないのに始めたか、理由が違う: %v", err)
+	}
+}
