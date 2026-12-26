@@ -8,6 +8,9 @@
 
 ## 1. 守る範囲
 
+考え方の軸: 侵入を防ぎきることより、一度に取れる量を減らし、居続けないと取れない形にして、早く気づくことを目指す
+([ADR-014](../decisions/ADR-014-claim-less-loot-notice-early.md))。画面と公開鍵のすり替えに気づく仕組みは、まだこの設計に無い (`PROGRESS.md` の Q13)。
+
 | 起きること | 目指すこと |
 |---|---|
 | 外向きのサーバーのデータを丸ごと盗まれる | 氏名・住所・連絡先を読まれない |
@@ -169,3 +172,4 @@
 | 骨組みへの OK と、案だった 12 項目 | [ADR-011](../decisions/ADR-011-skeleton-approved.md) |
 | 請求先の保存と、届け先についての仮決め | [ADR-012](../decisions/ADR-012-provisional-no-retention-duty-for-address.md) |
 | 見本の言語・封の方式・置き場 | [ADR-013](../decisions/ADR-013-sample-go-hpke.md) |
+| 手本の主張の軸 | [ADR-014](../decisions/ADR-014-claim-less-loot-notice-early.md) |

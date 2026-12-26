@@ -21,6 +21,7 @@
 | 骨組みへの OK | 骨組みのどこまでに OK が出たか・案だったどの項目が決定になったか・何が含まれないか | [decisions/ADR-011-skeleton-approved.md](../decisions/ADR-011-skeleton-approved.md) | 2026-12-25 |
 | 届け先の住所の保存の義務の仮決め | 何を仮に置いたか・根拠はどこまでか・外れたらどうするか | [decisions/ADR-012-provisional-no-retention-duty-for-address.md](../decisions/ADR-012-provisional-no-retention-duty-for-address.md) | 2026-12-25 |
 | 見本の言語・封の方式・置き場の決定 | なぜ Go と HPKE か・外の部品をどう扱うか・見本のコードをどこに置くか・何が含まれないか | [decisions/ADR-013-sample-go-hpke.md](../decisions/ADR-013-sample-go-hpke.md) | 2026-12-26 |
+| 手本の主張の軸の決定 | 侵入を防ぎきることより何を目指すか・攻撃する側の狙いがどこへ移ると見たか・今の設計でどこまで言えるか | [decisions/ADR-014-claim-less-loot-notice-early.md](../decisions/ADR-014-claim-less-loot-notice-early.md) | 2026-12-26 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-25 |
 | ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-25 |
