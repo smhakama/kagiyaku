@@ -7,7 +7,7 @@
 | 進み具合と未決事項 | 今どこまで進んだか・何が決まっていないか | [PROGRESS.md](../../PROGRESS.md) | 2026-12-27 |
 | 決まり | 何をしてよく、何をしてはいけないか | [CLAUDE.md](../../CLAUDE.md) | 2026-12-27 |
 | 設計の骨組み | 全体がどう組み合わさるか・どの鍵で何を守るか・何を守らないか・何が未決か | [spec/design-skeleton.md](../spec/design-skeleton.md) | 2026-12-27 |
-| 見本 (注文 1 件の流れ・鍵を捨てる流れ) | 何が動くか・どう動かすか・鍵をいつ捨てられるか・何を確かめ、何を確かめていないか・細部で仮に選んだことは何か | [sample/README.md](../../sample/README.md) | 2026-12-26 |
+| 見本 (注文 1 件の流れ・鍵を捨てる流れ) | 何が動くか・どう動かすか・鍵をいつ捨てられるか・何を確かめ、何を確かめていないか・細部で仮に選んだことは何か | [sample/README.md](../../sample/README.md) | 2026-12-27 |
 | 目的の決定 | なぜ「設計の手本を公開する」を選んだか | [decisions/ADR-001-purpose-public-design-reference.md](../decisions/ADR-001-purpose-public-design-reference.md) | 2026-12-27 |
 | 4 区分の決定 | なぜ「誰が読めるか」で分け、EC を例にするか | [decisions/ADR-002-four-reader-classes.md](../decisions/ADR-002-four-reader-classes.md) | 2026-12-25 |
 | 鍵とログインの決定 | なぜ鍵を復元せず、パスワードを使わないか | [decisions/ADR-003-no-key-recovery-passwordless.md](../decisions/ADR-003-no-key-recovery-passwordless.md) | 2026-12-25 |
@@ -28,6 +28,7 @@
 | 定期購入・2 人の鍵・長期の控えの作り方の決定 | 定期購入の届け先をどう持つか・2 人がそろわないと開かない封をどう作るか・1 人で営む店はどうするか・長期の控えの封を誰がいつ作るか | [decisions/ADR-018-subscription-key-double-seal-archive-at-shipping.md](../decisions/ADR-018-subscription-key-double-seal-archive-at-shipping.md) | 2026-12-27 |
 | 小さな未決の決定 | 届け先の知らせに何を載せるか・IP アドレスの記録と端末の台数と問い合わせの鍵の値を誰が決めるか・外から起こる開封の上限を使い切られたらどうなるか・本人が開封の記録を見られるか・同意の記録をどこに置くか | [decisions/ADR-020-close-small-open-items.md](../decisions/ADR-020-close-small-open-items.md) | 2026-12-27 |
 | ライセンスの決定 | 文書とコードをそれぞれ何のライセンスで公開するか・著作権の表示をどう書くか・何を確かめていないか | [decisions/ADR-021-license-ccby-mit.md](../decisions/ADR-021-license-ccby-mit.md) | 2026-12-27 |
+| 2026-12-27 の点検への手当ての決定 | 封をいつ開くか・どの係がどの封を開くか・請求の封を誰が作るか・まとめて開く作業は何か・何を受け入れたか | [decisions/ADR-023-fixes-from-review-20261227.md](../decisions/ADR-023-fixes-from-review-20261227.md) | 2026-12-27 |
 | 名前を kagiyaku にする決定 | なぜ名前を変えたか・どの候補と比べたか・何を確かめていないか | [decisions/ADR-022-name-kagiyaku.md](../decisions/ADR-022-name-kagiyaku.md) | 2026-12-27 |
 | フェイズ 1 とバージョン 1 の決定 | どこで完成とするか・バージョン 1 の条件は何か・何をフェイズ 2 に回すか・いつ公開するか | [decisions/ADR-019-phase1-version1-definition.md](../decisions/ADR-019-phase1-version1-definition.md) | 2026-12-27 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
@@ -36,6 +37,7 @@
 | 会社の内側の守り | 内側で誰がどう封を開くか・保存の義務と届け先の関係はどこまで分かったか・どこが弱いか | [research/inner-defense.md](../research/inner-defense.md) | 2026-12-27 |
 | 鍵を置く所の調べ | 鍵の管理サービスと専用の装置が見本の封の方式を扱えるか・回数の制限を製品に任せられるか・秘密鍵を置く所の 3 段の例は何か・何を確かめていないか | [research/key-holder-survey.md](../research/key-holder-survey.md) | 2026-12-27 |
 | 攻撃する側の目での点検 | 文書どうしがどこで食い違うか・どんな攻撃の道が書かれていないか | [research/review-attacker-view-20261225.md](../research/review-attacker-view-20261225.md) | 2026-12-25 |
+| 文書の通しの点検 (2026-12-27) | 公開の前の点検で何が見つかり、どう手当てしたか・何を見ていないか | [research/review-attacker-view-20261227.md](../research/review-attacker-view-20261227.md) | 2026-12-27 |
 | Windows での確認の結果の置き場 | 見本を Windows で動かして見た結果をどこにどう置くか・何を書くか | [research/verification/README.md](../research/verification/README.md) | 2026-12-26 |
 | 画面の確認 (2026-12-26) | 見本の画面を Windows のブラウザで動かして何を見たか・何を確かめられなかったか | [research/verification/20261226-画面の確認.md](../research/verification/20261226-画面の確認.md) | 2026-12-26 |
 | 画面の知らせと第 2 段の確認 (2026-12-27) | プログラムを読み込めないときの知らせが出るか・第 2 段を足した後の注文と発送と鍵を捨てる命令を動かして何を見たか・何を確かめられなかったか | [research/verification/20261227-画面の知らせと第2段の確認.md](../research/verification/20261227-画面の知らせと第2段の確認.md) | 2026-12-27 |

@@ -21,7 +21,7 @@
 ## 条件
 
 保存の義務がある書類に届け先の住所が含まれるかは、2026-12-25 の調べでは確かめられなかった。
-含まれると分かったら、90 日の方針を見直す。調べた中身と見直しの案 = [../research/inner-defense.md](../research/inner-defense.md) §2・§5
+含まれると分かったら、90 日の方針を見直す。調べた中身と見直しの案 = [../research/inner-defense.md](../research/inner-defense.md) §2
 
 ## この決定に含まないこと
 

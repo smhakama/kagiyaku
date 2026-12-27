@@ -9,7 +9,7 @@
 
 侵入を防ぎきることより、**一度に取れる量を減らし、居続けないと取れない形にして、早く気づく**ことを目指す。
 画面のプログラムのすり替えに気づく仕組みは、まだ設計に無い。バージョン 1 の後 (フェイズ 2) で検討する
-(`docs/decisions/ADR-014-claim-less-loot-notice-early.md`)。
+(`docs/decisions/ADR-014-claim-less-loot-notice-early.md`・`docs/decisions/ADR-019-phase1-version1-definition.md`)。
 
 ## このプロジェクトが向き合う壁
 
