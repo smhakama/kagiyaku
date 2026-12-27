@@ -23,6 +23,12 @@ const sinceFile = ".since"
 // leftoverAge は、書きかけを「前の回の残り」と見なすまでの時間。
 const leftoverAge = time.Hour
 
+// incomingPrefix は、書きかけのファイルの名前の前半。incomingPattern は、CreateTemp に渡す形。
+const (
+	incomingPrefix  = ".incoming-"
+	incomingPattern = incomingPrefix + "*"
+)
+
 var (
 	ErrDuplicate = errors.New("innerstore: 同じ注文の番号の封がすでにある")
 	ErrNotFound  = errors.New("innerstore: その注文の封が無い")
@@ -60,11 +66,16 @@ func New(dir string) (*Store, error) {
 	}
 	// 前に途中で止まったときの書きかけを消す。いま別のプログラムが書いている最中のものを消さないように、
 	// 古いものだけを消す。
-	leftovers, err := filepath.Glob(filepath.Join(dir, ".incoming-*"))
+	// 保管場所の名前に記号 ("[" など) があっても動くように、名前の前半を自分で比べる。
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("innerstore: 保管場所を調べられない: %w", err)
 	}
-	for _, path := range leftovers {
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), incomingPrefix) { // 守り:保管場所の書きかけだけを消す
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
 		info, err := os.Stat(path)
 		if errors.Is(err, os.ErrNotExist) || (err == nil && time.Since(info.ModTime()) < leftoverAge) {
 			continue
@@ -88,7 +99,7 @@ func (s *Store) writeTemp(env envelope.Envelope) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	tmp, err := os.CreateTemp(s.dir, ".incoming-*")
+	tmp, err := os.CreateTemp(s.dir, incomingPattern)
 	if err != nil {
 		return "", fmt.Errorf("innerstore: 封を書けない: %w", err)
 	}
@@ -181,7 +192,7 @@ func (s *Store) Since(now time.Time) (time.Time, error) {
 		return since, err
 	}
 	since = now.UTC().Truncate(time.Second)
-	tmp, err := os.CreateTemp(s.dir, ".incoming-*")
+	tmp, err := os.CreateTemp(s.dir, incomingPattern)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("innerstore: 目印を書けない: %w", err)
 	}

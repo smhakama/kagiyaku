@@ -75,6 +75,9 @@ no_plaintext() {
 
 ID1="$(order "試験 太郎 $NAME_MARKER" "東京都千代田区 $MARKER")"
 grep -rq "$ID1" "$ROOT/outer" || fail "前提: 外向きのサーバーに注文が無い"
+# 外向きのサーバーが封を預かっている間 (内側が取りに行く前) の置き場も調べる。
+grep -rq '"sealed"' "$ROOT/outer" || fail "前提: 外向きのサーバーが封を預かっていない"
+no_plaintext "取り込みの前"
 bin/inner pull | grep -q "保管した: 1 件" || fail "内側が封を取れない"
 [ -f "$ROOT/inner/envelopes/$ID1.json" ] || fail "前提: 内側の保管場所に封が無い"
 ok "端末が封をし、外向きが預かり、内側が取りに行った ($ID1)"

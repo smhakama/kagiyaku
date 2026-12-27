@@ -78,7 +78,8 @@ func New(keys Keys, store EnvelopeStore, permit Permitter) *Opener {
 }
 
 // parseAddress は封の中身を読む。中身は外から来た入力なので、信用しない。
-// 知らない項目・後ろの余り・長すぎる値・目に見えない文字があれば受け付けない。
+// 知らない項目・後ろの余り・長すぎる値・制御文字・書式文字・行と段落の区切りがあれば受け付けない。
+// 目に見えない文字を全部断るわけではない (inputcheck の説明)。
 func parseAddress(plaintext []byte) (Address, error) {
 	var addr Address
 	if err := inputcheck.DecodeStrict(bytes.NewReader(plaintext), &addr); err != nil {

@@ -19,7 +19,7 @@ async function requestJson(path, options) {
 }
 
 // 封の中身は、発送のときに内側で確かめられる。そこではじかれる入力は、送る前に知らせる。
-// (改行・タブ・目に見えない文字。内側の決まりと同じ。)
+// (改行・タブなどの制御文字・書式文字・行と段落の区切り。内側の決まりと同じ。目に見えない文字を全部断るわけではない。)
 const INVISIBLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 const SEALED_FIELDS = { name: "氏名", postal: "郵便番号", address: "住所", phone: "電話番号" };
 

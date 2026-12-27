@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	"kagiyaku.example/sample/internal/clock"
 	"kagiyaku.example/sample/internal/outer"
 )
 
@@ -23,7 +24,7 @@ func main() {
 	if token == "" {
 		log.Fatal("KY_INNER_TOKEN (内側との合言葉) が無い")
 	}
-	server, err := outer.New(*data, *web, token, time.Now)
+	server, err := outer.New(*data, *web, token, clock.Now)
 	if err != nil {
 		log.Fatal(err)
 	}

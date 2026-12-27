@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"kagiyaku.example/sample/internal/clock"
 	"kagiyaku.example/sample/internal/ledger"
 )
 
@@ -37,7 +38,7 @@ func main() {
 	if err := os.MkdirAll(filepath.Dir(*file), 0o700); err != nil {
 		log.Fatal(err)
 	}
-	l, err := ledger.Open(*file, *staffCap, time.Now)
+	l, err := ledger.Open(*file, *staffCap, clock.Now)
 	if err != nil {
 		log.Fatalf("記録を読み込めないので始めない: %v", err)
 	}

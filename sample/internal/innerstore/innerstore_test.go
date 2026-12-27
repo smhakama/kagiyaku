@@ -374,3 +374,41 @@ func TestSinceStopsOnDanglingLink(t *testing.T) {
 		t.Fatalf("読めない目印を受け付けた: %v", err)
 	}
 }
+
+// 保管場所の名前に、ファイルの名前の照合で特別な意味を持つ記号があっても、古い書きかけを消す。
+func TestNewRemovesLeftoversWhenDirNameHasPatternChars(t *testing.T) {
+	for _, name := range []string{"a[1]", "a[", "a*b", "a?b"} {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), name)
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			leftover := filepath.Join(dir, ".incoming-123")
+			if err := os.WriteFile(leftover, []byte("half"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			// 書きかけでない古いファイル (封の名前の形) は、消さない。
+			keep := filepath.Join(dir, "o-0001.json")
+			if err := os.WriteFile(keep, []byte("{}"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			old := time.Now().Add(-2 * time.Hour)
+			for _, path := range []string{leftover, keep} {
+				if err := os.Chtimes(path, old, old); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if _, err := New(dir); err != nil {
+				t.Fatalf("保管場所を開けない: %v", err)
+			}
+
+			if _, err := os.Stat(leftover); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("古い書きかけが残っている: %v", err)
+			}
+			if _, err := os.Stat(keep); err != nil {
+				t.Fatalf("書きかけでないファイルを消した: %v", err)
+			}
+		})
+	}
+}

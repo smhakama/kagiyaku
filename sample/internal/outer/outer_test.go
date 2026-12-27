@@ -310,7 +310,8 @@ func TestInnerSetsOnlyKnownStatuses(t *testing.T) {
 func TestUnknownOrPathLikeOrderIsNotFound(t *testing.T) {
 	f := newFixture(t)
 	// "..%2Fpubkey" は、置き場の中に実在するファイル (pubkey.json) を指す。
-	// 番号の形の確かめが無ければ、そのファイルを注文として読んでしまう。
+	// 番号の形の確かめが無ければ、置き場の外の名前のファイルを読みに行く。
+	// 読んでも、ファイルの中の注文の番号が合わないので断るが、そのときは 404 でなく 500 になる。
 	if _, err := os.Stat(filepath.Join(f.dataDir, "pubkey.json")); err != nil {
 		t.Fatalf("試験の前提が成り立っていない: %v", err)
 	}
@@ -521,5 +522,36 @@ func TestOrderFileWithOtherIDInsideIsNotServed(t *testing.T) {
 		if resp.StatusCode == http.StatusOK {
 			t.Fatalf("%s: 中の番号が違うファイルを、注文として返した", name)
 		}
+	}
+}
+
+// 置き場の名前に、ファイルの名前の照合で特別な意味を持つ記号があっても、書きかけを消す。
+func TestStartupRemovesLeftoverTempFilesWhenDirNameHasPatternChars(t *testing.T) {
+	for _, name := range []string{"a[1]", "a[", "a*b", "a?b"} {
+		t.Run(name, func(t *testing.T) {
+			dataDir := filepath.Join(t.TempDir(), name)
+			if err := os.MkdirAll(filepath.Join(dataDir, "orders"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			leftover := filepath.Join(dataDir, "orders", "o-0001.json.tmp")
+			if err := os.WriteFile(leftover, []byte(`{"envelope":{"sealed":"x"}}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			keep := filepath.Join(dataDir, "orders", "o-0002.json")
+			if err := os.WriteFile(keep, []byte(`{}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := New(dataDir, t.TempDir(), token, time.Now); err != nil {
+				t.Fatalf("置き場を開けない: %v", err)
+			}
+
+			if _, err := os.Stat(leftover); !os.IsNotExist(err) {
+				t.Fatal("書きかけのファイルが残っている")
+			}
+			if _, err := os.Stat(keep); err != nil {
+				t.Fatalf("書きかけでないファイルを消した: %v", err)
+			}
+		})
 	}
 }
