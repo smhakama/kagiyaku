@@ -1,7 +1,8 @@
 # kagiyaku のプロジェクトの決まり
 
-名前は kagiyaku (鍵役)。2026-12-27 に sealed-checkout から変えた (`docs/decisions/ADR-022-name-kagiyaku.md`)。
-GitHub のリポジトリとディレクトリの名前は、公開の直前に変える。それまでは sealed-checkout のままである。
+名前は kagiyaku (鍵役)。前の名前は sealed-checkout (`docs/decisions/ADR-022-name-kagiyaku.md`)。
+
+このファイルは、このリポジトリで作業する人と、AI のアシスタントが守る決まりである。「ユーザー」は、このプロジェクトの持ち主を指す。
 
 ## 目的 (北極星)
 
@@ -27,34 +28,23 @@ GitHub のリポジトリとディレクトリの名前は、公開の直前に�
 5. **remote を足す・公開に切り替えるのは、ユーザーの明示の指示があったときだけ。**
 6. git は必ずパス指定で stage する (`git add -A` と `git add .` は禁止)。
 
-## セッションの分け方 (ユーザー決定 2026-12-26)
+## セッションの分け方
 
 書く場所を 1 つにして、記録がぶつからないようにする。
 
-| 役割 | 場所 | 書いてよいもの |
-|---|---|---|
-| 考察・調査・設計・コード・記録 | 開発用のサーバーのセッション (議論とコードを並行するときは `git worktree` で分ける) | main の文書 (ADR・骨組み・`PROGRESS.md`・索引・この決まり) と、`sample/` (新しい段はブランチで書き、ユーザーが決めてから main に入れる) |
-| Windows での検証とテスト | Windows の Claude Code (このリポジトリの clone から起こす) | `docs/research/verification/` の確認の結果と、`docs/research/ideas/` のメモだけ。ブランチ `ideas` に push する |
-
-**このリポジトリは、設計の手本を公開するためのものである (ADR-001)。** 売る製品に育てる作業と、それにかかわる制作物は、
-ここでは行わない。別の置き場の、別のセッションで行う。そちらの事情は、このリポジトリに書かない (決まり 2・3)。
-
-Windows の側のセッションの決まり:
-
-1. main に commit しない。`PROGRESS.md`・索引・ADR・骨組み・この決まりを書き換えない。
-2. コードは直さない。見本 (`sample/`) を動かして見るだけにする。見たブランチと commit は、確認の結果に書く。直す所を見つけたら、確認の結果に書く。
-3. 確認の結果は `docs/research/verification/` に、思いついたことは `docs/research/ideas/` に、1 つを 1 つのファイルで置き、ブランチ `ideas` に push する。
-4. 始めに `git pull`、終わりに push する。push していないものは、ほかのセッションから見えない。
-5. commit の作者のメールアドレスは、公開してよいもの (GitHub の noreply のアドレス) にしておく。設定は clone ごとに要る。
-6. ほかのプロジェクトの事情が混ざる生のメモは、リポジトリの外に置く。リポジトリには一般化した形だけを入れる (決まり 2・3)。
+- 決定・設計・見本のコード・進み具合の記録は、main に書く。新しく書く見本のコードは、ブランチで書き、ユーザーが決めてから main に入れる (決まり 1)。
+- 見本を動かして見た確認の結果は `docs/research/verification/` に、思いついたことは `docs/research/ideas/` に、1 つを 1 つのファイルで置く。
+  どちらもブランチ `ideas` で書いて、main に取り込む。確認をする側は、main に commit せず、コードを直さない。直す所を見つけたら、確認の結果に書く。
+- commit の作者のメールアドレスは、公開してよいものにしておく。
+- **このリポジトリは、設計の手本を公開するためのものである (ADR-001)。** 本番で使う製品は、ここでは作らない (決まり 1)。
 
 ## 文書の置き場
 
 - 索引 = `docs/current/INDEX.md` (索引だけ。状態や手順は書かない)
 - 進み具合と未決事項 = `PROGRESS.md`
 - 見本のコード = `sample/` (説明は `sample/README.md`)
-- Windows での確認の結果 = `docs/research/verification/`・思いつきのメモ = `docs/research/ideas/` (どちらもブランチ `ideas` で書き、main に取り込む。決定ではない)
-- 仕様 = `docs/spec/`・運用と事実 = `docs/runbook/`・判断の履歴 = `docs/decisions/`・調査 = `docs/research/`・旧資料 = `docs/archive/`
+- 見本を動かして見た確認の結果 = `docs/research/verification/`・思いつきのメモ = `docs/research/ideas/` (決定ではない)
+- 仕様 = `docs/spec/`・判断の履歴 = `docs/decisions/`・調査 = `docs/research/` (運用の文書 `docs/runbook/` と、旧資料 `docs/archive/` は、まだ無い)
 
 ## セッションの終わりに
 
