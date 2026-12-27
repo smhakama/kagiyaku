@@ -98,12 +98,17 @@ func New(dataDir, webDir, innerToken string, now func() time.Time) (*Server, err
 		}
 	}
 	// 前に途中で止まったときの書きかけ (封を含むことがある) を消す。
-	leftovers, err := filepath.Glob(filepath.Join(dataDir, "orders", "*.tmp"))
+	// 置き場の名前に記号 ("[" など) があっても動くように、名前の後半を自分で比べる。
+	ordersDir := filepath.Join(dataDir, "orders")
+	entries, err := os.ReadDir(ordersDir)
 	if err != nil {
 		return nil, fmt.Errorf("outer: 置き場を調べられない: %w", err)
 	}
-	for _, path := range leftovers {
-		if err := os.Remove(path); err != nil {
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".tmp") { // 守り:置き場の書きかけだけを消す
+			continue
+		}
+		if err := os.Remove(filepath.Join(ordersDir, entry.Name())); err != nil {
 			return nil, fmt.Errorf("outer: 書きかけを消せない: %w", err)
 		}
 	}

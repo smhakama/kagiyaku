@@ -134,6 +134,8 @@ func sinceMark(t *testing.T, dir string) time.Time {
 }
 
 // 目印が鍵より後に置かれると、その鍵は捨てられなくなる。
+// 時刻は秒までしか残らないので、同じ秒のうちなら、順序が逆でもこの試験は通る。
+// 順序そのものは、TestRotateMakesNoKeyWhenStoreCannotBePrepared で見る。
 func TestRotatePutsSinceMarkBeforeMakingKey(t *testing.T) {
 	dir := useOuter(t)
 
