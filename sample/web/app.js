@@ -49,7 +49,8 @@ async function placeOrder(fields, progress) {
       phone: fields.phone,
     }),
   });
-  // ここから先で失敗したら、サーバーが注文を受け付けたかどうかは、画面からは分からない。
+  // ここから先で失敗したら、サーバーが注文を受け付けたかどうかは、画面からは分からないものとして扱う
+  // (サーバーがはっきり断った場合も、同じ文を出す)。
   progress.sending = true;
   await requestJson("/api/orders", {
     method: "POST",
@@ -65,12 +66,18 @@ async function placeOrder(fields, progress) {
   return orderId;
 }
 
+// 結果の分からない回が前にあったら真にする。注文を受け付けたと分かるまで下ろさない。
+// 後の回が送る前に失敗しても、前の回の注文は受け付けられているかもしれないことを、画面から消さないためである。
+// ページを読み込み直すと消える。
+let earlierUnknown = false;
+const EARLIER_NOTE = "前に送った注文は、受け付けられている場合があります。";
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const fields = Object.fromEntries(new FormData(form).entries());
   const badField = findBadField(fields);
   if (badField) {
-    message.textContent = `${badField}に、改行やタブなどの使えない文字が入っているか、長すぎます。直してからもう一度お試しください。`;
+    message.textContent = `${badField}に、改行やタブなどの使えない文字が入っているか、長すぎます。直してからもう一度お試しください。${earlierUnknown ? EARLIER_NOTE : ""}`;
     return;
   }
   message.textContent = "封をして送っています。";
@@ -80,12 +87,18 @@ form.addEventListener("submit", async (event) => {
   try {
     const orderId = await placeOrder(fields, progress);
     form.reset();
+    earlierUnknown = false;
     message.textContent = `注文を受け付けました。注文の番号: ${orderId}`;
   } catch (error) {
     // 公開鍵や注文の番号を取る所・封をする所で失敗したときは、注文をまだ送っていない。
-    message.textContent = progress.sending
-      ? `注文を送れたか分かりません。すでに受け付けられている場合があります。入力は残してあります。(${error.message})`
-      : `注文は送っていません。入力は残してあります。もう一度お試しください。(${error.message})`;
+    if (progress.sending) {
+      earlierUnknown = true;
+      message.textContent = `注文を送れたか分かりません。すでに受け付けられている場合があります。入力は残してあります。(${error.message})`;
+    } else if (earlierUnknown) {
+      message.textContent = `今回は、注文を送っていません。${EARLIER_NOTE}入力は残してあります。(${error.message})`;
+    } else {
+      message.textContent = `注文は送っていません。入力は残してあります。もう一度お試しください。(${error.message})`;
+    }
   } finally {
     submitButton.disabled = false;
   }
