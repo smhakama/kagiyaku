@@ -11,7 +11,7 @@
 | 目的の決定 | なぜ「設計の手本を公開する」を選んだか | [decisions/ADR-001-purpose-public-design-reference.md](../decisions/ADR-001-purpose-public-design-reference.md) | 2026-12-27 |
 | 4 区分の決定 | なぜ「誰が読めるか」で分け、EC を例にするか | [decisions/ADR-002-four-reader-classes.md](../decisions/ADR-002-four-reader-classes.md) | 2026-12-25 |
 | 鍵とログインの決定 | なぜ鍵を復元せず、パスワードを使わないか | [decisions/ADR-003-no-key-recovery-passwordless.md](../decisions/ADR-003-no-key-recovery-passwordless.md) | 2026-12-25 |
-| 名前の決定 | なぜ sealed-checkout にしたか | [decisions/ADR-004-name-sealed-checkout.md](../decisions/ADR-004-name-sealed-checkout.md) | 2026-12-25 |
+| 前の名前の決定 | なぜ sealed-checkout にしたか (2026-12-27 に kagiyaku に変えた) | [decisions/ADR-004-name-sealed-checkout.md](../decisions/ADR-004-name-sealed-checkout.md) | 2026-12-27 |
 | 内側の守りの決定 | なぜ内側でも封をしたまま保管し、届け先を 90 日で捨てるか・その条件は何か | [decisions/ADR-005-inner-sealed-store-and-opener.md](../decisions/ADR-005-inner-sealed-store-and-opener.md) | 2026-12-25 |
 | 配送の鍵の寿命と長期の控えの決定 | なぜ届け先を捨てる日数を店が決め、長期の控えを切り替え式にするか | [decisions/ADR-006-shipping-key-lifetime-and-archive.md](../decisions/ADR-006-shipping-key-lifetime-and-archive.md) | 2026-12-27 |
 | 一斉のメールの決定 | なぜ販促を同意した人の分だけにし、大事なお知らせを 2 人の承認で送るか | [decisions/ADR-007-bulk-mail-consent-key.md](../decisions/ADR-007-bulk-mail-consent-key.md) | 2026-12-25 |
@@ -28,6 +28,7 @@
 | 定期購入・2 人の鍵・長期の控えの作り方の決定 | 定期購入の届け先をどう持つか・2 人がそろわないと開かない封をどう作るか・1 人で営む店はどうするか・長期の控えの封を誰がいつ作るか | [decisions/ADR-018-subscription-key-double-seal-archive-at-shipping.md](../decisions/ADR-018-subscription-key-double-seal-archive-at-shipping.md) | 2026-12-27 |
 | 小さな未決の決定 | 届け先の知らせに何を載せるか・IP アドレスの記録と端末の台数と問い合わせの鍵の値を誰が決めるか・外から起こる開封の上限を使い切られたらどうなるか・本人が開封の記録を見られるか・同意の記録をどこに置くか | [decisions/ADR-020-close-small-open-items.md](../decisions/ADR-020-close-small-open-items.md) | 2026-12-27 |
 | ライセンスの決定 | 文書とコードをそれぞれ何のライセンスで公開するか・著作権の表示をどう書くか・何を確かめていないか | [decisions/ADR-021-license-ccby-mit.md](../decisions/ADR-021-license-ccby-mit.md) | 2026-12-27 |
+| 名前を kagiyaku にする決定 | なぜ名前を変えたか・どの候補と比べたか・何を確かめていないか | [decisions/ADR-022-name-kagiyaku.md](../decisions/ADR-022-name-kagiyaku.md) | 2026-12-27 |
 | フェイズ 1 とバージョン 1 の決定 | どこで完成とするか・バージョン 1 の条件は何か・何をフェイズ 2 に回すか・いつ公開するか | [decisions/ADR-019-phase1-version1-definition.md](../decisions/ADR-019-phase1-version1-definition.md) | 2026-12-27 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-27 |
@@ -39,5 +40,5 @@
 | 画面の確認 (2026-12-26) | 見本の画面を Windows のブラウザで動かして何を見たか・何を確かめられなかったか | [research/verification/20261226-画面の確認.md](../research/verification/20261226-画面の確認.md) | 2026-12-26 |
 | 画面の知らせと第 2 段の確認 (2026-12-27) | プログラムを読み込めないときの知らせが出るか・第 2 段を足した後の注文と発送と鍵を捨てる命令を動かして何を見たか・何を確かめられなかったか | [research/verification/20261227-画面の知らせと第2段の確認.md](../research/verification/20261227-画面の知らせと第2段の確認.md) | 2026-12-27 |
 | 思いつきのメモの置き場 | 思いついたことのメモをどこにどう置くか・決定とどう違うか | [research/ideas/README.md](../research/ideas/README.md) | 2026-12-26 |
-| 名前の調査 | 前の名前と今の名前がほかで使われていないか・どこまで調べたか | [research/name-check.md](../research/name-check.md) | 2026-12-25 |
+| 名前の調査 | これまでの名前と候補がほかで使われていないか・どこまで調べたか・何を調べていないか | [research/name-check.md](../research/name-check.md) | 2026-12-27 |
 | 最初の議論の論点 | EC に持ち込むと何が難しいか・どこから移すか | [research/first-discussion-20261225.md](../research/first-discussion-20261225.md) | 2026-12-25 |

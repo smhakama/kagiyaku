@@ -1,4 +1,7 @@
-# 名前 sealed-shelf の調査 (2026-12-25)
+# 名前の調査 (2026-12-25・2026-12-27)
+
+**今の名前は kagiyaku (鍵役)。2026-12-27 に決めた ([ADR-022](../decisions/ADR-022-name-kagiyaku.md))。調べた結果は §「2026-12-27 の調べ」。**
+以下の始めの部分は、最初の名前 sealed-shelf について 2026-12-25 に調べた記録である。
 
 ## 結論
 
@@ -31,3 +34,42 @@
 
 - 商標 (J-PlatPat・USPTO など) の直接の検索
 - アプリストアの直接の検索、日本語の表記での検索
+
+## 2026-12-27 の調べ
+
+公開の前に、名前を調べ直した。どれも 2026-12-27 の時点で、下の表の場所だけを見た。**法律上使えるかどうかの判断ではない。**
+**商標のデータベース (J-PlatPat・米国特許商標庁・EUIPO・WIPO) は、直接は引けていない** (ブラウザで操作する形で、検索の結果を取れなかった)。
+
+### sealed-checkout
+
+- **`sealedcheckout.com` に、同じ名前のサービスの予告のサイトがある。** 題は「Sealed Checkout: buyer protection for crypto payments」。
+  暗号資産での支払いを数日預かる仕組みを、EC の店に向けて示している。始まる前で、運営者の名前は出ていない。
+  ドメインの登録は 2026-12-25 23:51 (UTC)。2026-12-25 にこの名前を決めたときの調べでは、未登録だった。
+- npm・PyPI・crates.io・RubyGems・Docker Hub (ハイフンあり・なし・下線) は、登録なし。
+- Web 検索では、「Sealed Checkout」という商標の記録は出なかった。出たのは、別の商標 (SEALED・CHECKOUT 51 など)。
+
+### 候補
+
+| 候補 | npm・PyPI・crates.io | `.com` | そのほか |
+|---|---|---|---|
+| envelope・unopened・opaque・enveloped・wrapped・veiled・blind・waxseal・fuin に `-checkout` を付けた形 | どれも登録なし | どれも登録なし | Web 検索はしていない |
+| kagi・kura | 登録あり | 登録あり | |
+| jou | npm・PyPI に登録あり | 登録あり | |
+| fubako | 登録なし | 登録あり | |
+| kuramori・kagimori・joumae・kannuki・azukari・okura | 登録なし | 登録あり | kuramori は `.dev` も使われている |
+| fuujime・tojime | 登録なし | 登録なし | |
+| fumibako・furoshiki・fuin | どれかに登録あり | 登録あり | |
+| kagiban | 登録なし (RubyGems・Docker Hub も) | 登録あり (`.net` も) | GitHub の利用者の名前が使われている。名前に含むリポジトリが 1 件 |
+| kurayaku | 登録なし (RubyGems・Docker Hub も) | 登録あり | GitHub の利用者・リポジトリは無し |
+| **kagiyaku** | **登録なし** (RubyGems・Docker Hub も) | **登録なし** (`.net`・`.org` も) | GitHub の利用者・リポジトリは無し。`.dev`・`.io`・`.app`・`.jp` は DNS に無し |
+
+- Web 検索 (kagiyaku・鍵役): 同じ名前の製品・サービス・商標は出なかった。
+- Web 検索 (kagiban・鍵番): 同じ名前の製品は出なかった。日本語では、鍵番号の話が先に出る。
+- Web 検索 (kurayaku・蔵役): 同じ名前の製品は出なかった。蔵の字を使う業務のソフトウェアは出た。
+
+### 調べていないこと
+
+- 商標のデータベースの直接の検索。
+- アプリストア。
+- 「鍵役」が歴史上の役職の名前として使われていたか。
+- 登録ありとした場所の、中身 (どんな製品か)。見たのは `sealedcheckout.com` だけ。

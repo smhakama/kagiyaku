@@ -208,5 +208,6 @@
 | 定期購入の鍵・2 人の鍵での二重の封・長期の控えを発送のときに作る | [ADR-018](../decisions/ADR-018-subscription-key-double-seal-archive-at-shipping.md) |
 | 小さな未決の振り分け (知らせに載せる範囲・店が決める値・上限を使い切られたとき・範囲の外にした点) | [ADR-020](../decisions/ADR-020-close-small-open-items.md) |
 | ライセンス | [ADR-021](../decisions/ADR-021-license-ccby-mit.md) |
+| 名前を kagiyaku に変える (付け替えの作業はまだ) | [ADR-022](../decisions/ADR-022-name-kagiyaku.md) |
 | フェイズ 1 の終わり (バージョン 1) の条件 | [ADR-019](../decisions/ADR-019-phase1-version1-definition.md) |
 | 不正の検知の範囲・表記をそろえた照合・審査の係 | [ADR-017](../decisions/ADR-017-fraud-check-normalized-match-review-role.md) |
