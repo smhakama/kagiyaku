@@ -15,7 +15,7 @@
 | 前の名前の決定 | なぜ sealed-checkout にしたか (2026-12-27 に kagiyaku に変えた) | [decisions/ADR-004-name-sealed-checkout.md](../decisions/ADR-004-name-sealed-checkout.md) | 2026-12-27 |
 | 内側の守りの決定 | なぜ内側でも封をしたまま保管し、開封係が 1 件ずつ開くか (届け先を捨てる日数は、次の行の決定で置き換えた) | [decisions/ADR-005-inner-sealed-store-and-opener.md](../decisions/ADR-005-inner-sealed-store-and-opener.md) | 2026-12-27 |
 | 配送の鍵の寿命と長期の控えの決定 | なぜ届け先を捨てる日数を店が決め、長期の控えを切り替え式にするか | [decisions/ADR-006-shipping-key-lifetime-and-archive.md](../decisions/ADR-006-shipping-key-lifetime-and-archive.md) | 2026-12-27 |
-| 一斉のメールの決定 | なぜ販促を同意した人の分だけにし、大事なお知らせを 2 人の承認で送るか | [decisions/ADR-007-bulk-mail-consent-key.md](../decisions/ADR-007-bulk-mail-consent-key.md) | 2026-12-25 |
+| 一斉のメールの決定 | なぜ販促を同意した人の分だけにし、大事なお知らせを 2 人の承認で送るか | [decisions/ADR-007-bulk-mail-consent-key.md](../decisions/ADR-007-bulk-mail-consent-key.md) | 2026-12-27 |
 | 差し替え・照合値・決済の鍵の決定 | 届け先の差し替え・照合値の漏れ・決済会社の鍵に、どう手当てし何を受け入れたか | [decisions/ADR-008-envelope-swap-match-leak-payment-key.md](../decisions/ADR-008-envelope-swap-match-leak-payment-key.md) | 2026-12-27 |
 | 重さ「中」の 7 件の決定 | 本人へ戻す道・メールの本文・記録の保存・回復後の制限・端末を足すとき・会員登録をしない人を、どう決めたか | [decisions/ADR-009-medium-gaps-from-review.md](../decisions/ADR-009-medium-gaps-from-review.md) | 2026-12-27 |
 | 骨組みで見つかった 5 件の決定 | 配送の鍵の月・件数の上限の分け方・署名できない会員・会員登録をしない人のアドレス・販促の封を、どう決めたか | [decisions/ADR-010-fixes-from-skeleton.md](../decisions/ADR-010-fixes-from-skeleton.md) | 2026-12-27 |
