@@ -45,7 +45,7 @@ EC サイトや会員サイトでは、サーバーの側がデータを使う�
 - **法律についての前提に、仮決めがある。** 保存の義務がある書類に届け先の住所は含まれない、と仮に置いている。
   専門家の確認を受けていない。この設計を使う店は、自分で専門家に確かめること
   (`docs/decisions/ADR-012-provisional-no-retention-duty-for-address.md`)。
-- リポジトリは非公開。バージョン 1 の条件がそろったら公開する (`docs/decisions/ADR-019-phase1-version1-definition.md`)。
+- これは、バージョン 1 である。何をもってバージョン 1 としたかは、`docs/decisions/ADR-019-phase1-version1-definition.md` にある。
   画面と公開鍵のすり替えに気づく仕組みは、バージョン 1 には入れず、その後 (フェイズ 2) で検討する。
 
 ## 読む順
