@@ -13,7 +13,7 @@
 | 鍵とログインの決定 | なぜ鍵を復元せず、パスワードを使わないか | [decisions/ADR-003-no-key-recovery-passwordless.md](../decisions/ADR-003-no-key-recovery-passwordless.md) | 2026-12-25 |
 | 名前の決定 | なぜ sealed-checkout にしたか | [decisions/ADR-004-name-sealed-checkout.md](../decisions/ADR-004-name-sealed-checkout.md) | 2026-12-25 |
 | 内側の守りの決定 | なぜ内側でも封をしたまま保管し、届け先を 90 日で捨てるか・その条件は何か | [decisions/ADR-005-inner-sealed-store-and-opener.md](../decisions/ADR-005-inner-sealed-store-and-opener.md) | 2026-12-25 |
-| 配送の鍵の寿命と長期の控えの決定 | なぜ届け先を捨てる日数を店が決め、長期の控えを既定で作るか | [decisions/ADR-006-shipping-key-lifetime-and-archive.md](../decisions/ADR-006-shipping-key-lifetime-and-archive.md) | 2026-12-25 |
+| 配送の鍵の寿命と長期の控えの決定 | なぜ届け先を捨てる日数を店が決め、長期の控えを切り替え式にするか | [decisions/ADR-006-shipping-key-lifetime-and-archive.md](../decisions/ADR-006-shipping-key-lifetime-and-archive.md) | 2026-12-27 |
 | 一斉のメールの決定 | なぜ販促を同意した人の分だけにし、大事なお知らせを 2 人の承認で送るか | [decisions/ADR-007-bulk-mail-consent-key.md](../decisions/ADR-007-bulk-mail-consent-key.md) | 2026-12-25 |
 | 差し替え・照合値・決済の鍵の決定 | 届け先の差し替え・照合値の漏れ・決済会社の鍵に、どう手当てし何を受け入れたか | [decisions/ADR-008-envelope-swap-match-leak-payment-key.md](../decisions/ADR-008-envelope-swap-match-leak-payment-key.md) | 2026-12-25 |
 | 重さ「中」の 7 件の決定 | 本人へ戻す道・メールの本文・記録の保存・回復後の制限・端末を足すとき・会員登録をしない人を、どう決めたか | [decisions/ADR-009-medium-gaps-from-review.md](../decisions/ADR-009-medium-gaps-from-review.md) | 2026-12-25 |
@@ -25,6 +25,7 @@
 | 見本の第 2 段の決定 | 第 2 段で何を示すか・なぜ注文用と発送用の鍵を分けるか・鍵を捨てる日数をいつから数えるか | [decisions/ADR-015-sample-key-lifecycle.md](../decisions/ADR-015-sample-key-lifecycle.md) | 2026-12-26 |
 | 集計の道・開ける対象の縛り・鍵を置く所の決定 | D で足りない集計をどうするか・開封を何で縛るか・上限の数字をどう決めるか・鍵を置く所に何を求めるか | [decisions/ADR-016-aggregate-path-open-scope-key-holder.md](../decisions/ADR-016-aggregate-path-open-scope-key-holder.md) | 2026-12-27 |
 | 不正の検知の決定 | 読めない値の比べで何ができて何ができないか・似た値をどこまで拾うか・印が付いた注文を誰が見るか | [decisions/ADR-017-fraud-check-normalized-match-review-role.md](../decisions/ADR-017-fraud-check-normalized-match-review-role.md) | 2026-12-27 |
+| 定期購入・2 人の鍵・長期の控えの作り方の決定 | 定期購入の届け先をどう持つか・2 人がそろわないと開かない封をどう作るか・1 人で営む店はどうするか・長期の控えの封を誰がいつ作るか | [decisions/ADR-018-subscription-key-double-seal-archive-at-shipping.md](../decisions/ADR-018-subscription-key-double-seal-archive-at-shipping.md) | 2026-12-27 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-27 |
 | ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-25 |

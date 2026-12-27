@@ -2,7 +2,8 @@
 
 - 日付: 2026-12-25
 - 状態: 決定 (ユーザー)。[ADR-005](ADR-005-inner-sealed-store-and-opener.md) の 2 つ目の決定 (届け先を 90 日で鍵ごと捨てる) を、この決定で置き換える。
-  長期の控えの既定は、[ADR-012](ADR-012-provisional-no-retention-duty-for-address.md) の仮決めで「作らない」に変えた
+  長期の控えの既定は、[ADR-012](ADR-012-provisional-no-retention-duty-for-address.md) の仮決めで「作らない」に変えた。
+  長期の控えの封を作る所と、2 人での鍵の持ち方は、[ADR-018](ADR-018-subscription-key-double-seal-archive-at-shipping.md) で決めた (端末でなく、発送のときに開封係が作る)
 - 位置づけ: 検討中の設計。専門家の点検を受けていない
 
 ## 決定
