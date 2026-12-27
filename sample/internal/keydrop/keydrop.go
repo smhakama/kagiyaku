@@ -14,9 +14,9 @@ import (
 	"fmt"
 	"time"
 
-	"sealedcheckout.example/sample/internal/innerstore"
-	"sealedcheckout.example/sample/internal/keyring"
-	"sealedcheckout.example/sample/internal/puller"
+	"kagiyaku.example/sample/internal/innerstore"
+	"kagiyaku.example/sample/internal/keyring"
+	"kagiyaku.example/sample/internal/puller"
 )
 
 // outerPage は、外向きのサーバーが預かりの一覧を 1 回に返す件数 (outer の maxPending と同じ)。

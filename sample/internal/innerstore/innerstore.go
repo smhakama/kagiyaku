@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"sealedcheckout.example/sample/internal/envelope"
+	"kagiyaku.example/sample/internal/envelope"
 )
 
 // sinceFile は、保管場所をいつから使っているかの目印。名前が ".json" で終わらないので、封としては読まれない。

@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"sealedcheckout.example/sample/internal/envelope"
-	"sealedcheckout.example/sample/internal/innerstore"
-	"sealedcheckout.example/sample/internal/keyring"
-	"sealedcheckout.example/sample/internal/ledger"
+	"kagiyaku.example/sample/internal/envelope"
+	"kagiyaku.example/sample/internal/innerstore"
+	"kagiyaku.example/sample/internal/keyring"
+	"kagiyaku.example/sample/internal/ledger"
 )
 
 const orderID = "order-0001-abcd"

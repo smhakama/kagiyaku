@@ -17,9 +17,9 @@ import (
 	"slices"
 	"time"
 
-	"sealedcheckout.example/sample/internal/envelope"
-	"sealedcheckout.example/sample/internal/innerstore"
-	"sealedcheckout.example/sample/internal/keyring"
+	"kagiyaku.example/sample/internal/envelope"
+	"kagiyaku.example/sample/internal/innerstore"
+	"kagiyaku.example/sample/internal/keyring"
 )
 
 const (

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"sealedcheckout.example/sample/internal/envelope"
+	"kagiyaku.example/sample/internal/envelope"
 )
 
 // testClock は、試験の中で月を進めるための時計。

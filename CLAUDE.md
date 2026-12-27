@@ -1,4 +1,7 @@
-# sealed-checkout のプロジェクトの決まり
+# kagiyaku のプロジェクトの決まり
+
+名前は kagiyaku (鍵役)。2026-12-27 に sealed-checkout から変えた (`docs/decisions/ADR-022-name-kagiyaku.md`)。
+GitHub のリポジトリとディレクトリの名前は、公開の直前に変える。それまでは sealed-checkout のままである。
 
 ## 目的 (北極星)
 

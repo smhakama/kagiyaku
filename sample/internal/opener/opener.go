@@ -16,10 +16,10 @@ import (
 	"errors"
 	"fmt"
 
-	"sealedcheckout.example/sample/internal/envelope"
-	"sealedcheckout.example/sample/internal/inputcheck"
-	"sealedcheckout.example/sample/internal/keyring"
-	"sealedcheckout.example/sample/internal/ledger"
+	"kagiyaku.example/sample/internal/envelope"
+	"kagiyaku.example/sample/internal/inputcheck"
+	"kagiyaku.example/sample/internal/keyring"
+	"kagiyaku.example/sample/internal/ledger"
 )
 
 const maxFieldRunes = 200

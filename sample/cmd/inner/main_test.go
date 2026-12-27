@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"sealedcheckout.example/sample/internal/outer"
-	"sealedcheckout.example/sample/internal/puller"
+	"kagiyaku.example/sample/internal/outer"
+	"kagiyaku.example/sample/internal/puller"
 )
 
 func TestParseDropArgs(t *testing.T) {

@@ -25,8 +25,8 @@ import (
 	"sync"
 	"time"
 
-	"sealedcheckout.example/sample/internal/envelope"
-	"sealedcheckout.example/sample/internal/inputcheck"
+	"kagiyaku.example/sample/internal/envelope"
+	"kagiyaku.example/sample/internal/inputcheck"
 )
 
 const (

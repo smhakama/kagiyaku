@@ -12,7 +12,7 @@ import (
 	"net/http"
 	"time"
 
-	"sealedcheckout.example/sample/internal/inputcheck"
+	"kagiyaku.example/sample/internal/inputcheck"
 )
 
 const (
