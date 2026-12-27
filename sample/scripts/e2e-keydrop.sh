@@ -107,6 +107,7 @@ grep -q "\"key_id\":\"$SHIP1\"" "$ROOT/inner/envelopes/$ID_B.json" || fail "翌�
 cp "$ROOT/copy-before-ship.json" "$ROOT/inner/envelopes/$ID_A.json"
 as_shipping open "$ID_A" | grep -q "$MARKER-A" || fail "前提: 注文用の鍵を捨てる前なのに、発送の前の封の写しが開かない"
 drop_keys "翌月、発送の前の写しを保管場所に戻した状態" 0   # 注文用の鍵の封が 1 件あるので、残す
+grep -q "^残す: $ORDER0 (未発送の注文がある" <<<"$DROP" || fail "注文用の鍵の封が残っているのに、残す理由が違う: $DROP"
 cp "$ROOT/copy-after-ship.json" "$ROOT/inner/envelopes/$ID_A.json"
 drop_keys "翌月、全部発送した後" 1
 grep -q "^捨ててよい: $ORDER0 " <<<"$DROP" || fail "捨てた鍵が、前の月の注文用の鍵ではない: $DROP"
@@ -135,6 +136,11 @@ as_shipping open "$ID_B" | grep -q "$MARKER-B" || fail "期限の前の発送用
 [ "$(grep -c '"key_id"' "$ROOT/inner/keys/destroyed.jsonl")" = 3 ] || fail "捨てた記録が 3 件でない"
 ok "期限の後: 発送用の鍵 ($SHIP0) を捨てた。その鍵の封は開かず、期限の前の鍵 ($SHIP1) の封は開いた。捨てた記録は 3 件"
 
-grep -rq "$MARKER" "$ROOT/outer" "$ROOT/inner/envelopes" "$ROOT/ledger" "$ROOT"/*.log && fail "置き場・ログ・記録のどこかに、届け先の平文がある"
+# 置き場・ログ・記録・内側のエラーの出力のどこにも、届け先に入れた目印が無いことを確かめる (base64 から戻した中身までは調べない。それは e2e.sh が見る)。
+# grep が「見つからない」(終了コード 1) を返したときだけ、平文なしと見る。調べられなかったとき (2 以上) は失敗にする。
+RC=0
+grep -rq "$MARKER" "$ROOT/outer" "$ROOT/inner/envelopes" "$ROOT/ledger" "$ROOT"/*.log "$ROOT/inner.err" || RC=$?
+[ "$RC" != 0 ] || fail "置き場・ログ・記録・内側のエラーの出力のどこかに、届け先の平文がある"
+[ "$RC" = 1 ] || fail "置き場・ログ・記録を調べられなかった (grep の終了コード $RC)"
 echo
 ok "月をまたいで鍵を捨てる確認が全部通った"

@@ -6,7 +6,7 @@
 |---|---|---|---|
 | 進み具合と未決事項 | 今どこまで進んだか・何が決まっていないか | [PROGRESS.md](../../PROGRESS.md) | 2026-12-27 |
 | 決まり | 何をしてよく、何をしてはいけないか | [CLAUDE.md](../../CLAUDE.md) | 2026-12-27 |
-| 設計の骨組み | 全体がどう組み合わさるか・どの鍵で何を守るか・何を守らないか・何が仮決めで、何を確かめていないか | [spec/design-skeleton.md](../spec/design-skeleton.md) | 2026-12-27 |
+| 設計の骨組み | 全体がどう組み合わさるか・どの鍵で何を守るか・何を守らないか・何を決めていないか・何が仮決めで、何を確かめていないか | [spec/design-skeleton.md](../spec/design-skeleton.md) | 2026-12-27 |
 | 見本 (注文 1 件の流れ・鍵を捨てる流れ) | 何が動くか・どう動かすか・鍵をいつ捨てられるか・何を確かめ、何を確かめていないか・細部で仮に選んだことは何か | [sample/README.md](../../sample/README.md) | 2026-12-27 |
 | 目的の決定 | なぜ「設計の手本を公開する」を選んだか | [decisions/ADR-001-purpose-public-design-reference.md](../decisions/ADR-001-purpose-public-design-reference.md) | 2026-12-27 |
 | 4 区分の決定 | なぜ「誰が読めるか」で分け、EC を例にするか | [decisions/ADR-002-four-reader-classes.md](../decisions/ADR-002-four-reader-classes.md) | 2026-12-25 |
