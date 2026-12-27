@@ -43,6 +43,7 @@
 | Windows での確認の結果の置き場 | 見本を Windows で動かして見た結果をどこにどう置くか・何を書くか | [research/verification/README.md](../research/verification/README.md) | 2026-12-26 |
 | 画面の確認 (2026-12-26) | 見本の画面を Windows のブラウザで動かして何を見たか・何を確かめられなかったか | [research/verification/20261226-画面の確認.md](../research/verification/20261226-画面の確認.md) | 2026-12-26 |
 | 画面の知らせと第 2 段の確認 (2026-12-27) | プログラムを読み込めないときの知らせが出るか・第 2 段を足した後の注文と発送と鍵を捨てる命令を動かして何を見たか・何を確かめられなかったか | [research/verification/20261227-画面の知らせと第2段の確認.md](../research/verification/20261227-画面の知らせと第2段の確認.md) | 2026-12-27 |
+| 名前の付け替えと仕上げの直しの後の画面の確認 (2026-12-27) | 名前を付け替えて直した後の画面で、注文・使えない文字の知らせ・読み込めないときの知らせ・送れなかったときの文言がどう見えたか・何に気づき、何を確かめられなかったか | [research/verification/20261227-改名と仕上げの直しの後の画面の確認.md](../research/verification/20261227-改名と仕上げの直しの後の画面の確認.md) | 2026-12-27 |
 | 思いつきのメモの置き場 | 思いついたことのメモをどこにどう置くか・決定とどう違うか | [research/ideas/README.md](../research/ideas/README.md) | 2026-12-26 |
 | 名前の調査 | これまでの名前と候補がほかで使われていないか・どこまで調べたか・何を調べていないか | [research/name-check.md](../research/name-check.md) | 2026-12-27 |
 | 最初の議論の論点 | EC に持ち込むと何が難しいか・どこから移すか | [research/first-discussion-20261225.md](../research/first-discussion-20261225.md) | 2026-12-25 |
