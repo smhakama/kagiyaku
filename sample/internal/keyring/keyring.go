@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"sealedcheckout.example/sample/internal/envelope"
+	"kagiyaku.example/sample/internal/envelope"
 )
 
 // Kind は鍵の種類。鍵の名前の前半になる。

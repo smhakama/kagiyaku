@@ -15,13 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"sealedcheckout.example/sample/internal/envelope"
-	"sealedcheckout.example/sample/internal/innerstore"
-	"sealedcheckout.example/sample/internal/keyring"
-	"sealedcheckout.example/sample/internal/ledger"
-	"sealedcheckout.example/sample/internal/opener"
-	"sealedcheckout.example/sample/internal/outer"
-	"sealedcheckout.example/sample/internal/puller"
+	"kagiyaku.example/sample/internal/envelope"
+	"kagiyaku.example/sample/internal/innerstore"
+	"kagiyaku.example/sample/internal/keyring"
+	"kagiyaku.example/sample/internal/ledger"
+	"kagiyaku.example/sample/internal/opener"
+	"kagiyaku.example/sample/internal/outer"
+	"kagiyaku.example/sample/internal/puller"
 )
 
 const token = "inner-token"

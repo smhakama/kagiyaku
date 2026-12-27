@@ -10,7 +10,7 @@ import (
 	"os"
 	"time"
 
-	"sealedcheckout.example/sample/internal/outer"
+	"kagiyaku.example/sample/internal/outer"
 )
 
 func main() {

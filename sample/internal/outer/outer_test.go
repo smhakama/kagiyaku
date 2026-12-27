@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"sealedcheckout.example/sample/internal/envelope"
+	"kagiyaku.example/sample/internal/envelope"
 )
 
 const (

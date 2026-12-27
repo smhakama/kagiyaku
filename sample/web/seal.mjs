@@ -35,7 +35,7 @@ export function buildInfo(purpose, keyId, orderId) {
     throw new Error("封の項目の形が正しくない");
   }
   return new TextEncoder().encode(
-    `sealed-checkout/v${VERSION}|${purpose}|${keyId}|${orderId}`,
+    `kagiyaku/v${VERSION}|${purpose}|${keyId}|${orderId}`,
   );
 }
 

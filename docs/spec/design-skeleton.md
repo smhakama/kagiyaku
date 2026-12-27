@@ -210,7 +210,7 @@
 |---|---|
 | 目的と範囲 | [ADR-001](../decisions/ADR-001-purpose-public-design-reference.md) |
 | 4 区分 | [ADR-002](../decisions/ADR-002-four-reader-classes.md) |
-| 名前 | [ADR-004](../decisions/ADR-004-name-sealed-checkout.md) |
+| 名前 (kagiyaku。前の名前は sealed-checkout) | [ADR-022](../decisions/ADR-022-name-kagiyaku.md)・[ADR-004](../decisions/ADR-004-name-sealed-checkout.md) |
 | 鍵を復元しない・パスワードを使わない | [ADR-003](../decisions/ADR-003-no-key-recovery-passwordless.md) |
 | 内側でも封のまま保管し、開封係が 1 件ずつ開く | [ADR-005](../decisions/ADR-005-inner-sealed-store-and-opener.md) |
 | 配送の鍵の寿命と長期の控え | [ADR-006](../decisions/ADR-006-shipping-key-lifetime-and-archive.md) |
@@ -228,6 +228,5 @@
 | 小さな未決の振り分け (知らせに載せる範囲・店が決める値・上限を使い切られたとき・範囲の外にした点) | [ADR-020](../decisions/ADR-020-close-small-open-items.md) |
 | 2026-12-27 の点検で見つかった点への手当て | [ADR-023](../decisions/ADR-023-fixes-from-review-20261227.md) |
 | ライセンス | [ADR-021](../decisions/ADR-021-license-ccby-mit.md) |
-| 名前を kagiyaku に変える (付け替えの作業はまだ) | [ADR-022](../decisions/ADR-022-name-kagiyaku.md) |
 | フェイズ 1 の終わり (バージョン 1) の条件 | [ADR-019](../decisions/ADR-019-phase1-version1-definition.md) |
 | 不正の検知の範囲・表記をそろえた照合・審査の係 | [ADR-017](../decisions/ADR-017-fraud-check-normalized-match-review-role.md) |

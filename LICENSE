@@ -1,4 +1,4 @@
-sealed-checkout のライセンス
+kagiyaku のライセンス
 
 このリポジトリは、2 つのライセンスで公開する。
 
@@ -11,7 +11,7 @@ sealed-checkout のライセンス
    MIT License
    全文: sample/LICENSE
 
-Copyright (c) 2026 The sealed-checkout authors
+Copyright (c) 2026 The kagiyaku authors
 
 どちらも、無保証である。この設計と見本は検討中のもので、専門家の点検を受けていない。
 このまま本番のシステムに使わないこと。

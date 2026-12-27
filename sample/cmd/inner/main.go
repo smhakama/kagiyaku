@@ -16,12 +16,12 @@ import (
 	"strconv"
 	"time"
 
-	"sealedcheckout.example/sample/internal/innerstore"
-	"sealedcheckout.example/sample/internal/keydrop"
-	"sealedcheckout.example/sample/internal/keyring"
-	"sealedcheckout.example/sample/internal/ledger"
-	"sealedcheckout.example/sample/internal/opener"
-	"sealedcheckout.example/sample/internal/puller"
+	"kagiyaku.example/sample/internal/innerstore"
+	"kagiyaku.example/sample/internal/keydrop"
+	"kagiyaku.example/sample/internal/keyring"
+	"kagiyaku.example/sample/internal/ledger"
+	"kagiyaku.example/sample/internal/opener"
+	"kagiyaku.example/sample/internal/puller"
 )
 
 const usage = `使い方: inner <命令>

@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"sealedcheckout.example/sample/internal/inputcheck"
+	"kagiyaku.example/sample/internal/inputcheck"
 )
 
 const (

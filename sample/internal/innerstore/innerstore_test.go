@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"sealedcheckout.example/sample/internal/envelope"
+	"kagiyaku.example/sample/internal/envelope"
 )
 
 func sealed(t *testing.T, orderID, plaintext string) envelope.Envelope {

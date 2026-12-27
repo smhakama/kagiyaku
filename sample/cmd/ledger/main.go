@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"sealedcheckout.example/sample/internal/ledger"
+	"kagiyaku.example/sample/internal/ledger"
 )
 
 func main() {

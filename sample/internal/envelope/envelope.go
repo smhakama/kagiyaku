@@ -52,7 +52,7 @@ func Info(purpose, keyID, orderID string) ([]byte, error) {
 	if purpose != PurposeShipping || !keyIDPattern.MatchString(keyID) || !orderIDPattern.MatchString(orderID) {
 		return nil, ErrInvalidField
 	}
-	return fmt.Appendf(nil, "sealed-checkout/v%d|%s|%s|%s", Version, purpose, keyID, orderID), nil
+	return fmt.Appendf(nil, "kagiyaku/v%d|%s|%s|%s", Version, purpose, keyID, orderID), nil
 }
 
 // GenerateKey は、封を開く鍵と、封をするための公開鍵を作る。

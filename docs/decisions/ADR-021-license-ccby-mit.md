@@ -7,7 +7,7 @@
 
 1. 文書 (コードでないもの) は、Creative Commons Attribution 4.0 International (CC BY 4.0) で公開する。
 2. 見本のコード (`sample/` の下。`sample/README.md` を除く) は、MIT License で公開する。
-3. 著作権の表示は「The sealed-checkout authors」とする。個人の名前は書かない (`CLAUDE.md` の決まり 3)。
+3. 著作権の表示は「The kagiyaku authors」とする (始めは「The sealed-checkout authors」。名前を変えたときに直した。[ADR-022](ADR-022-name-kagiyaku.md))。個人の名前は書かない (`CLAUDE.md` の決まり 3)。
 4. 置き場: 直下の `LICENSE` (分け方の説明)・`LICENSE-CC-BY-4.0.txt` (全文)・`sample/LICENSE` (MIT の全文)。
 
 ## 理由
