@@ -24,8 +24,9 @@
 | 手本の主張の軸の決定 | 侵入を防ぎきることより何を目指すか・攻撃する側の狙いがどこへ移ると見たか・今の設計でどこまで言えるか | [decisions/ADR-014-claim-less-loot-notice-early.md](../decisions/ADR-014-claim-less-loot-notice-early.md) | 2026-12-26 |
 | 見本の第 2 段の決定 | 第 2 段で何を示すか・なぜ注文用と発送用の鍵を分けるか・鍵を捨てる日数をいつから数えるか | [decisions/ADR-015-sample-key-lifecycle.md](../decisions/ADR-015-sample-key-lifecycle.md) | 2026-12-26 |
 | 集計の道・開ける対象の縛り・鍵を置く所の決定 | D で足りない集計をどうするか・開封を何で縛るか・上限の数字をどう決めるか・鍵を置く所に何を求めるか | [decisions/ADR-016-aggregate-path-open-scope-key-holder.md](../decisions/ADR-016-aggregate-path-open-scope-key-holder.md) | 2026-12-27 |
+| 不正の検知の決定 | 読めない値の比べで何ができて何ができないか・似た値をどこまで拾うか・印が付いた注文を誰が見るか | [decisions/ADR-017-fraud-check-normalized-match-review-role.md](../decisions/ADR-017-fraud-check-normalized-match-review-role.md) | 2026-12-27 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
-| データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-25 |
+| データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-27 |
 | ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-25 |
 | 会社の内側の守り | 内側で誰がどう封を開くか・保存の義務と届け先の関係はどこまで分かったか・どこが弱いか | [research/inner-defense.md](../research/inner-defense.md) | 2026-12-27 |
 | 攻撃する側の目での点検 | 文書どうしがどこで食い違うか・どんな攻撃の道が書かれていないか | [research/review-attacker-view-20261225.md](../research/review-attacker-view-20261225.md) | 2026-12-25 |
