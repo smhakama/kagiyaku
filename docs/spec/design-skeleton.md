@@ -199,4 +199,5 @@
 | 見本の第 2 段・注文用と発送用の鍵を分ける・日数の数え方 | [ADR-015](../decisions/ADR-015-sample-key-lifecycle.md) |
 | 集計の道・開ける対象の縛り・鍵を置く所の条件 | [ADR-016](../decisions/ADR-016-aggregate-path-open-scope-key-holder.md) |
 | 定期購入の鍵・2 人の鍵での二重の封・長期の控えを発送のときに作る | [ADR-018](../decisions/ADR-018-subscription-key-double-seal-archive-at-shipping.md) |
+| フェイズ 1 の終わり (バージョン 1) の条件 | [ADR-019](../decisions/ADR-019-phase1-version1-definition.md) |
 | 不正の検知の範囲・表記をそろえた照合・審査の係 | [ADR-017](../decisions/ADR-017-fraud-check-normalized-match-review-role.md) |

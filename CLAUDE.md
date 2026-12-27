@@ -8,6 +8,9 @@
 
 判断の理由 = `docs/decisions/ADR-001-purpose-public-design-reference.md`
 
+**終わり (フェイズ 1 = バージョン 1)** = `docs/decisions/ADR-019-phase1-version1-definition.md`。
+条件の外に設計と見本を広げない。広げたくなったら、フェイズ 2 の候補に書いて、ユーザーに聞く。
+
 ## 決まり
 
 1. **コードは見本だけ。** 設計の骨組みに OK が出たので (ADR-011)、`sample/` の下に小さな見本を書く (範囲と道具は ADR-013・ADR-015)。

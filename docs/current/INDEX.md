@@ -5,10 +5,10 @@
 | 話題 | 答えられる問い | 本文 | 最終確認日 |
 |---|---|---|---|
 | 進み具合と未決事項 | 今どこまで進んだか・何が決まっていないか | [PROGRESS.md](../../PROGRESS.md) | 2026-12-27 |
-| 決まり | 何をしてよく、何をしてはいけないか | [CLAUDE.md](../../CLAUDE.md) | 2026-12-26 |
+| 決まり | 何をしてよく、何をしてはいけないか | [CLAUDE.md](../../CLAUDE.md) | 2026-12-27 |
 | 設計の骨組み | 全体がどう組み合わさるか・どの鍵で何を守るか・何を守らないか・何が未決か | [spec/design-skeleton.md](../spec/design-skeleton.md) | 2026-12-27 |
 | 見本 (注文 1 件の流れ・鍵を捨てる流れ) | 何が動くか・どう動かすか・鍵をいつ捨てられるか・何を確かめ、何を確かめていないか・細部で仮に選んだことは何か | [sample/README.md](../../sample/README.md) | 2026-12-26 |
-| 目的の決定 | なぜ「設計の手本を公開する」を選んだか | [decisions/ADR-001-purpose-public-design-reference.md](../decisions/ADR-001-purpose-public-design-reference.md) | 2026-12-25 |
+| 目的の決定 | なぜ「設計の手本を公開する」を選んだか | [decisions/ADR-001-purpose-public-design-reference.md](../decisions/ADR-001-purpose-public-design-reference.md) | 2026-12-27 |
 | 4 区分の決定 | なぜ「誰が読めるか」で分け、EC を例にするか | [decisions/ADR-002-four-reader-classes.md](../decisions/ADR-002-four-reader-classes.md) | 2026-12-25 |
 | 鍵とログインの決定 | なぜ鍵を復元せず、パスワードを使わないか | [decisions/ADR-003-no-key-recovery-passwordless.md](../decisions/ADR-003-no-key-recovery-passwordless.md) | 2026-12-25 |
 | 名前の決定 | なぜ sealed-checkout にしたか | [decisions/ADR-004-name-sealed-checkout.md](../decisions/ADR-004-name-sealed-checkout.md) | 2026-12-25 |
@@ -26,6 +26,7 @@
 | 集計の道・開ける対象の縛り・鍵を置く所の決定 | D で足りない集計をどうするか・開封を何で縛るか・上限の数字をどう決めるか・鍵を置く所に何を求めるか | [decisions/ADR-016-aggregate-path-open-scope-key-holder.md](../decisions/ADR-016-aggregate-path-open-scope-key-holder.md) | 2026-12-27 |
 | 不正の検知の決定 | 読めない値の比べで何ができて何ができないか・似た値をどこまで拾うか・印が付いた注文を誰が見るか | [decisions/ADR-017-fraud-check-normalized-match-review-role.md](../decisions/ADR-017-fraud-check-normalized-match-review-role.md) | 2026-12-27 |
 | 定期購入・2 人の鍵・長期の控えの作り方の決定 | 定期購入の届け先をどう持つか・2 人がそろわないと開かない封をどう作るか・1 人で営む店はどうするか・長期の控えの封を誰がいつ作るか | [decisions/ADR-018-subscription-key-double-seal-archive-at-shipping.md](../decisions/ADR-018-subscription-key-double-seal-archive-at-shipping.md) | 2026-12-27 |
+| フェイズ 1 とバージョン 1 の決定 | どこで完成とするか・バージョン 1 の条件は何か・何をフェイズ 2 に回すか・いつ公開するか | [decisions/ADR-019-phase1-version1-definition.md](../decisions/ADR-019-phase1-version1-definition.md) | 2026-12-27 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-27 |
 | ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-25 |
