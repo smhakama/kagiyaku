@@ -27,6 +27,7 @@
 | 不正の検知の決定 | 読めない値の比べで何ができて何ができないか・似た値をどこまで拾うか・印が付いた注文を誰が見るか | [decisions/ADR-017-fraud-check-normalized-match-review-role.md](../decisions/ADR-017-fraud-check-normalized-match-review-role.md) | 2026-12-27 |
 | 定期購入・2 人の鍵・長期の控えの作り方の決定 | 定期購入の届け先をどう持つか・2 人がそろわないと開かない封をどう作るか・1 人で営む店はどうするか・長期の控えの封を誰がいつ作るか | [decisions/ADR-018-subscription-key-double-seal-archive-at-shipping.md](../decisions/ADR-018-subscription-key-double-seal-archive-at-shipping.md) | 2026-12-27 |
 | 小さな未決の決定 | 届け先の知らせに何を載せるか・IP アドレスの記録と端末の台数と問い合わせの鍵の値を誰が決めるか・外から起こる開封の上限を使い切られたらどうなるか・本人が開封の記録を見られるか・同意の記録をどこに置くか | [decisions/ADR-020-close-small-open-items.md](../decisions/ADR-020-close-small-open-items.md) | 2026-12-27 |
+| ライセンスの決定 | 文書とコードをそれぞれ何のライセンスで公開するか・著作権の表示をどう書くか・何を確かめていないか | [decisions/ADR-021-license-ccby-mit.md](../decisions/ADR-021-license-ccby-mit.md) | 2026-12-27 |
 | フェイズ 1 とバージョン 1 の決定 | どこで完成とするか・バージョン 1 の条件は何か・何をフェイズ 2 に回すか・いつ公開するか | [decisions/ADR-019-phase1-version1-definition.md](../decisions/ADR-019-phase1-version1-definition.md) | 2026-12-27 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-27 |

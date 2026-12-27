@@ -42,3 +42,10 @@ EC サイトや会員サイトでは、サーバーの側がデータを使う�
 2. `docs/current/INDEX.md` で文書を探す
 3. `PROGRESS.md` で現在地と未決事項を見る
 4. `sample/README.md` で見本の動かし方を見る
+
+## ライセンス
+
+- 文書: CC BY 4.0 (`LICENSE-CC-BY-4.0.txt`)
+- 見本のコード (`sample/` の下): MIT (`sample/LICENSE`)
+
+分け方は `LICENSE` に書いてある。どちらも無保証である。
