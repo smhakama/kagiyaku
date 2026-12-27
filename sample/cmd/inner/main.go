@@ -34,14 +34,14 @@ const usage = `使い方: inner <命令>
                 -yes -days 日数 を付けると、捨ててよい鍵を捨てる。戻せない (-yes には日数の明示が要る)
                 (調べるときに、rotate と pull と同じことも行う)
 
-環境変数: SC_OUTER_URL SC_INNER_TOKEN SC_LEDGER_URL SC_LEDGER_TOKEN SC_INNER_DATA (既定 var/inner)`
+環境変数: KY_OUTER_URL KY_INNER_TOKEN KY_LEDGER_URL KY_LEDGER_TOKEN KY_INNER_DATA (既定 var/inner)`
 
 // defaultRetentionDays は、発送用の鍵を捨てるまでの日数の既定。
 // spec: docs/spec/design-skeleton.md §6
 const defaultRetentionDays = 90
 
 func dataDir() string {
-	if dir := os.Getenv("SC_INNER_DATA"); dir != "" {
+	if dir := os.Getenv("KY_INNER_DATA"); dir != "" {
 		return dir
 	}
 	return "var/inner"
@@ -60,7 +60,7 @@ func requireEnv(name string) string {
 }
 
 func outerClient() *puller.OuterClient {
-	return puller.NewOuterClient(requireEnv("SC_OUTER_URL"), requireEnv("SC_INNER_TOKEN"))
+	return puller.NewOuterClient(requireEnv("KY_OUTER_URL"), requireEnv("KY_INNER_TOKEN"))
 }
 
 // openStore は、封の保管場所を開く。初めてなら作り、いつから使っているかの目印を置く。
@@ -137,6 +137,10 @@ func openOne(ctx context.Context, name string, args []string, ship bool) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	// 値に空白があるのに引用符を忘れると、後ろが読まれずに残る。記録に、理由や突き合わせる値の一部だけが残らないようにする。
+	if fs.NArg() != 0 { // 守り:開くときの余った引数
+		return fmt.Errorf("読めない引数がある: %q (値に空白があるときは、引用符で囲む)", fs.Args())
+	}
 	ring, err := openRing()
 	if err != nil {
 		return err
@@ -145,7 +149,7 @@ func openOne(ctx context.Context, name string, args []string, ship bool) error {
 	if err != nil {
 		return err
 	}
-	permitter := ledger.NewClient(requireEnv("SC_LEDGER_URL"), requireEnv("SC_LEDGER_TOKEN"))
+	permitter := ledger.NewClient(requireEnv("KY_LEDGER_URL"), requireEnv("KY_LEDGER_TOKEN"))
 	op := opener.New(ring, store, permitter)
 	req := opener.Request{OrderID: *order, Actor: *actor, Role: *role, Reason: *reason, Ref: *ref}
 	var addr opener.Address
@@ -259,6 +263,9 @@ func setStatus(ctx context.Context, args []string) error {
 	status := fs.String("status", "", "shipped")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if fs.NArg() != 0 { // 守り:状態の余った引数
+		return fmt.Errorf("読めない引数がある: %q", fs.Args())
 	}
 	return outerClient().SetStatus(ctx, *order, *status)
 }

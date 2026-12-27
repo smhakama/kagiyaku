@@ -114,9 +114,9 @@ func useOuter(t *testing.T) string {
 	ts := httptest.NewServer(server.Handler())
 	t.Cleanup(ts.Close)
 	dir := t.TempDir()
-	t.Setenv("SC_INNER_DATA", dir)
-	t.Setenv("SC_OUTER_URL", ts.URL)
-	t.Setenv("SC_INNER_TOKEN", token)
+	t.Setenv("KY_INNER_DATA", dir)
+	t.Setenv("KY_OUTER_URL", ts.URL)
+	t.Setenv("KY_INNER_TOKEN", token)
 	return dir
 }
 
@@ -182,5 +182,51 @@ func TestBrokenSinceMarkDoesNotStopPull(t *testing.T) {
 
 	if err := pull(context.Background()); err != nil {
 		t.Fatalf("目印が壊れているだけで、取り込みが止まった: %v", err)
+	}
+}
+
+// 保管場所を用意できないときは、鍵を作らない。時計に寄らずに、保管場所が鍵より先であることを見る。
+func TestRotateMakesNoKeyWhenStoreCannotBePrepared(t *testing.T) {
+	dir := useOuter(t)
+	// 保管場所の位置に普通のファイルを置いて、用意できなくする。
+	if err := os.WriteFile(filepath.Join(dir, "envelopes"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	err := rotate(context.Background())
+
+	if err == nil {
+		t.Fatal("保管場所を用意できないのに、鍵の切り替えが終わった")
+	}
+	keys, _ := filepath.Glob(filepath.Join(dir, "keys", "*.json"))
+	if len(keys) != 0 {
+		t.Fatalf("保管場所より先に、鍵を作った: %v", keys)
+	}
+}
+
+// 引用符を忘れて余った引数は、黙って捨てない。
+func TestOpenRefusesLeftoverArgs(t *testing.T) {
+	useOuter(t)
+	// 守りが無い版でも、プログラムが終わらずに先へ進んで、試験として落ちるようにする (つながらない相手を置く)。
+	t.Setenv("KY_LEDGER_URL", "http://127.0.0.1:1")
+	t.Setenv("KY_LEDGER_TOKEN", "unused")
+	args := []string{"-order", "o-00000000000000000000000000000000", "-actor", "a", "-role", "shipping", "-reason", "問い合わせ", "123"}
+
+	for _, ship := range []bool{false, true} {
+		err := openOne(context.Background(), "open", args, ship)
+
+		if err == nil || !strings.Contains(err.Error(), "読めない引数") {
+			t.Fatalf("余った引数を断らない (ship=%v): %v", ship, err)
+		}
+	}
+}
+
+func TestStatusRefusesLeftoverArgs(t *testing.T) {
+	useOuter(t)
+
+	err := setStatus(context.Background(), []string{"-order", "o-00000000000000000000000000000000", "-status", "shipped", "extra"})
+
+	if err == nil || !strings.Contains(err.Error(), "読めない引数") {
+		t.Fatalf("余った引数を断らない: %v", err)
 	}
 }

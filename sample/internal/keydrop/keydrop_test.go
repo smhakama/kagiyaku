@@ -672,8 +672,8 @@ func TestKeyPublishedInThisRunIsKeptWhenMonthChangesDuringCheck(t *testing.T) {
 	if late == "" || w.publicKey().KeyID != "order-202612" {
 		t.Fatal("前提: 公開中の鍵の注文が、取り込みの後に届いていない")
 	}
-	if d.Drop {
-		t.Fatalf("月が変わったので、公開中の鍵を捨てると決めた: %+v", d)
+	if d.Drop || d.Name == "" {
+		t.Fatalf("月が変わったので、公開中の鍵を捨てると決めた (または、鍵が結果に無い): %+v", d)
 	}
 }
 

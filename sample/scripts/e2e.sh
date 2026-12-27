@@ -7,8 +7,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-OUTER_PORT="${SC_OUTER_PORT:-8096}"
-LEDGER_PORT="${SC_LEDGER_PORT:-8097}"
+OUTER_PORT="${KY_OUTER_PORT:-8096}"
+LEDGER_PORT="${KY_LEDGER_PORT:-8097}"
 ROOT="var/e2e"
 MARKER="e2e-secret-banchi-$$"
 NAME_MARKER="e2e-secret-shimei-$$"
@@ -21,12 +21,12 @@ mkdir -p "$ROOT" bin
 go build -o bin/ ./cmd/...
 
 # 合言葉は動かすたびに作り、ファイルには書かない。
-SC_INNER_TOKEN="$(openssl rand -hex 16)"
-SC_LEDGER_TOKEN="$(openssl rand -hex 16)"
-export SC_INNER_TOKEN SC_LEDGER_TOKEN
-export SC_OUTER_URL="http://127.0.0.1:${OUTER_PORT}"
-export SC_LEDGER_URL="http://127.0.0.1:${LEDGER_PORT}"
-export SC_INNER_DATA="$ROOT/inner"
+KY_INNER_TOKEN="$(openssl rand -hex 16)"
+KY_LEDGER_TOKEN="$(openssl rand -hex 16)"
+export KY_INNER_TOKEN KY_LEDGER_TOKEN
+export KY_OUTER_URL="http://127.0.0.1:${OUTER_PORT}"
+export KY_LEDGER_URL="http://127.0.0.1:${LEDGER_PORT}"
+export KY_INNER_DATA="$ROOT/inner"
 
 PIDS=()
 # 途中で失敗して終わるときも、サーバーを止め、確認用の秘密鍵を残さない。
@@ -42,7 +42,7 @@ bin/outer -addr "127.0.0.1:${OUTER_PORT}" -data "$ROOT/outer" -web web >"$ROOT/o
 PIDS+=("$!")
 READY=0
 for _ in $(seq 1 50); do
-  if curl -s -o /dev/null "$SC_OUTER_URL/api/pubkey" && curl -s -o /dev/null "$SC_LEDGER_URL/permit"; then READY=1; break; fi
+  if curl -s -o /dev/null "$KY_OUTER_URL/api/pubkey" && curl -s -o /dev/null "$KY_LEDGER_URL/permit"; then READY=1; break; fi
   sleep 0.1
 done
 [ "$READY" = 1 ] || fail "サーバーが起動しない (ログ: $ROOT/outer.log $ROOT/ledger.log)"
@@ -55,14 +55,22 @@ bin/inner rotate >/dev/null
 [ "$(stat -c %a "$ROOT"/inner/keys/order-*.json)" = "600" ] || fail "鍵のファイルの権限が 600 でない"
 ok "鍵を作り、公開鍵を届けた"
 
-order() { (cd web && node interop/order.mjs "$SC_OUTER_URL" "$1" "$2"); }
+order() { (cd web && node interop/order.mjs "$KY_OUTER_URL" "$1" "$2"); }
 open_as() { bin/inner open -order "$1" -actor "$2" -role shipping -reason "今日の出荷" -ref "ship-e2e"; }
 
 # 置き場・ログ・記録のどこにも、届け先に入れた目印 (住所と氏名) が無いことを確かめる。
+# 封は base64 で入っているので、base64 から戻した中身も調べる。
+# grep が「見つからない」(終了コード 1) を返したときだけ、平文なしと見る。置き場が無いなど、調べられなかったとき (2 以上) は失敗にする。
 no_plaintext() {
-  if grep -rqe "$MARKER" -e "$NAME_MARKER" "$ROOT/outer" "$ROOT/inner/envelopes" "$ROOT/ledger" "$ROOT"/*.log; then
-    fail "置き場・ログ・記録のどこかに、届け先の平文がある ($1)"
-  fi
+  local rc=0 sealed one
+  grep -rqe "$MARKER" -e "$NAME_MARKER" "$ROOT/outer" "$ROOT/inner/envelopes" "$ROOT/ledger" "$ROOT"/*.log || rc=$?
+  [ "$rc" != 0 ] || fail "置き場・ログ・記録のどこかに、届け先の平文がある ($1)"
+  [ "$rc" = 1 ] || fail "置き場・ログ・記録を調べられなかった ($1、grep の終了コード $rc)"
+  sealed="$(grep -rhoE '"sealed":"[^"]+"' "$ROOT/outer" "$ROOT/inner/envelopes" | cut -d'"' -f4 || true)"
+  [ -n "$sealed" ] || fail "前提: 確かめる封が 1 つも無い ($1)"
+  while read -r one; do
+    if printf '%s' "$one" | base64 -d | grep -aqe "$MARKER" -e "$NAME_MARKER"; then fail "封の中身が、暗号化されずに base64 で入っている ($1)"; fi
+  done <<<"$sealed"
 }
 
 ID1="$(order "試験 太郎 $NAME_MARKER" "東京都千代田区 $MARKER")"
@@ -72,12 +80,6 @@ bin/inner pull | grep -q "保管した: 1 件" || fail "内側が封を取れな
 ok "端末が封をし、外向きが預かり、内側が取りに行った ($ID1)"
 
 no_plaintext "開封の前"
-# 封は base64 で入っている。base64 から戻した中身にも、平文が無いことを確かめる。
-SEALED="$(grep -rhoE '"sealed":"[^"]+"' "$ROOT/outer" "$ROOT/inner/envelopes" | cut -d'"' -f4 || true)"
-[ -n "$SEALED" ] || fail "前提: 確かめる封が 1 つも無い"
-while read -r one; do
-  if printf '%s' "$one" | base64 -d | grep -aqe "$MARKER" -e "$NAME_MARKER"; then fail "封の中身が、暗号化されずに base64 で入っている"; fi
-done <<<"$SEALED"
 grep -rq '"sealed"' "$ROOT/outer" && fail "内側が取り終えた封が、外向きのサーバーに残っている"
 ok "外向きの置き場・内側の保管場所・ログに、届け先に入れた目印 (住所と氏名) が無い"
 
@@ -89,8 +91,8 @@ bin/ledger -file "$ROOT/ledger/ledger.jsonl" -verify | grep -q "記録は 1 件"
 ok "開封係が 1 件開き、記録が 1 件残った (記録に中身は無い)"
 
 bin/inner status -order "$ID1" -status shipped
-curl -s "$SC_OUTER_URL/api/orders/$ID1" | grep -q '"status":"shipped"' || fail "状態が返っていない"
-curl -s "$SC_OUTER_URL/api/orders/$ID1" | grep -q "sealed\|$MARKER\|tea-001\|東京都" && fail "注文の番号を知る人への返事に、状態と金額のほかのものがある"
+curl -s "$KY_OUTER_URL/api/orders/$ID1" | grep -q '"status":"shipped"' || fail "状態が返っていない"
+curl -s "$KY_OUTER_URL/api/orders/$ID1" | grep -q "sealed\|$MARKER\|tea-001\|東京都" && fail "注文の番号を知る人への返事に、状態と金額のほかのものがある"
 ok "内側は状態だけを返した。注文の番号で見えるのは状態と金額だけ"
 
 ID2="$(order "試験 花子" "大阪府大阪市 $MARKER")"
@@ -139,7 +141,7 @@ if open_as "$ID4" tanaka >/dev/null 2>"$ROOT/down.err"; then fail "数えて記�
 grep -q "数える所に届かない" "$ROOT/down.err" || fail "開かなかった理由が、数える所に届かないことではない: $(cat "$ROOT/down.err")"
 ok "数えて記録する所が止まっていると、開かない"
 
-(cd web && node interop/check-page.mjs "$SC_OUTER_URL") || fail "画面が読み込むファイルを取得できない"
+(cd web && node interop/check-page.mjs "$KY_OUTER_URL") || fail "画面が読み込むファイルを取得できない"
 no_plaintext "終わり"
 echo
 ok "通しの確認が全部通った"

@@ -19,9 +19,9 @@ func main() {
 	web := flag.String("web", "web", "画面のファイルの場所")
 	flag.Parse()
 
-	token := os.Getenv("SC_INNER_TOKEN")
+	token := os.Getenv("KY_INNER_TOKEN")
 	if token == "" {
-		log.Fatal("SC_INNER_TOKEN (内側との合言葉) が無い")
+		log.Fatal("KY_INNER_TOKEN (内側との合言葉) が無い")
 	}
 	server, err := outer.New(*data, *web, token, time.Now)
 	if err != nil {
