@@ -31,7 +31,8 @@ function findBadField(fields) {
   return null;
 }
 
-async function placeOrder(fields) {
+// progress.sending は、注文そのものを送り始めたら真にする。失敗したときに、送る前か後かを画面で言い分けるために使う。
+async function placeOrder(fields, progress) {
   const key = await requestJson("/api/pubkey");
   const issued = await requestJson("/api/order-id", { method: "POST" });
   const orderId = issued.order_id;
@@ -48,6 +49,8 @@ async function placeOrder(fields) {
       phone: fields.phone,
     }),
   });
+  // ここから先で失敗したら、サーバーが注文を受け付けたかどうかは、画面からは分からない。
+  progress.sending = true;
   await requestJson("/api/orders", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -73,12 +76,16 @@ form.addEventListener("submit", async (event) => {
   message.textContent = "封をして送っています。";
   // 送っている間は押せないようにする (同じ注文を 2 度送らない)。
   submitButton.disabled = true;
+  const progress = { sending: false };
   try {
-    const orderId = await placeOrder(fields);
+    const orderId = await placeOrder(fields, progress);
     form.reset();
     message.textContent = `注文を受け付けました。注文の番号: ${orderId}`;
   } catch (error) {
-    message.textContent = `注文を送れたか分かりません。すでに受け付けられている場合があります。入力は残してあります。(${error.message})`;
+    // 公開鍵や注文の番号を取る所・封をする所で失敗したときは、注文をまだ送っていない。
+    message.textContent = progress.sending
+      ? `注文を送れたか分かりません。すでに受け付けられている場合があります。入力は残してあります。(${error.message})`
+      : `注文は送っていません。入力は残してあります。もう一度お試しください。(${error.message})`;
   } finally {
     submitButton.disabled = false;
   }
