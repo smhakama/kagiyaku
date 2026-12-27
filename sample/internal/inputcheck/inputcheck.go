@@ -13,6 +13,8 @@ import (
 var ErrInvalid = errors.New("inputcheck: 入力の形が正しくない")
 
 // DecodeStrict は JSON を 1 つだけ読む。知らない項目があるとき、後ろに余りがあるときは受け付けない。
+// 見本の限界: 同じ名前の項目が 2 つあるとき、名前の大文字と小文字だけが違うときは、断らない (Go の encoding/json の動き)。
+// 後の値が使われる。値の形は、この後に呼ぶ側が確かめる。
 func DecodeStrict(r io.Reader, v any) error {
 	dec := json.NewDecoder(r)
 	dec.DisallowUnknownFields()

@@ -66,6 +66,9 @@ MUTATIONS=(
   "外向きの読めない注文|internal/keydrop/keydrop.go|if|"
   "今の鍵の封だけ受ける|internal/outer/outer.go|if|"
   "余った引数|cmd/inner/main.go|if|"
+  "開くときの余った引数|cmd/inner/main.go|if|"
+  "状態の余った引数|cmd/inner/main.go|if|"
+  "ファイルの中の注文の番号|internal/outer/outer.go|if|"
   "捨てるときは日数を明示|cmd/inner/main.go|if|"
   "消し残した鍵|internal/keydrop/keydrop.go|if|"
   "今月の鍵の封だけ数えない|internal/keydrop/keydrop.go|sed|s/p.Envelope.KeyID != current {/p.Envelope.KeyID != current \|\| true {/"
@@ -88,7 +91,7 @@ MUTATIONS=(
 )
 
 # 写しは壊し方ごとに別の場所に作るので、並行に動かせる。機械を占有しないように、数を絞る。
-JOBS="${SC_MUTATION_JOBS:-$(( $(nproc) * 3 / 8 ))}"
+JOBS="${KY_MUTATION_JOBS:-$(( $(nproc) * 3 / 8 ))}"
 [ "$JOBS" -ge 1 ] || JOBS=1
 [ "$JOBS" -le 6 ] || JOBS=6
 export GOMAXPROCS=2

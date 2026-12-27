@@ -30,9 +30,9 @@ func main() {
 		fmt.Printf("記録は %d 件。つながりは正しい。\n", n)
 		return
 	}
-	token := os.Getenv("SC_LEDGER_TOKEN")
+	token := os.Getenv("KY_LEDGER_TOKEN")
 	if token == "" {
-		log.Fatal("SC_LEDGER_TOKEN (開封係との合言葉) が無い")
+		log.Fatal("KY_LEDGER_TOKEN (開封係との合言葉) が無い")
 	}
 	if err := os.MkdirAll(filepath.Dir(*file), 0o700); err != nil {
 		log.Fatal(err)

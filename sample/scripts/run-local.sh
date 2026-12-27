@@ -9,8 +9,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-OUTER_PORT="${SC_OUTER_PORT:-8096}"
-LEDGER_PORT="${SC_LEDGER_PORT:-8097}"
+OUTER_PORT="${KY_OUTER_PORT:-8096}"
+LEDGER_PORT="${KY_LEDGER_PORT:-8097}"
 ROOT="var/local"
 SESSION="$ROOT/session"
 
@@ -46,12 +46,12 @@ done
 
 # 合言葉は起こすたびに作る。内側の命令 (scripts/local-inner.sh) が使えるように、動かしている間だけ
 # 持ち主しか読めないファイルに置き、止めるときに消す。
-SC_INNER_TOKEN="$(openssl rand -hex 16)"
-SC_LEDGER_TOKEN="$(openssl rand -hex 16)"
-export SC_INNER_TOKEN SC_LEDGER_TOKEN
-export SC_OUTER_URL="http://127.0.0.1:${OUTER_PORT}"
-export SC_LEDGER_URL="http://127.0.0.1:${LEDGER_PORT}"
-export SC_INNER_DATA="$ROOT/inner"
+KY_INNER_TOKEN="$(openssl rand -hex 16)"
+KY_LEDGER_TOKEN="$(openssl rand -hex 16)"
+export KY_INNER_TOKEN KY_LEDGER_TOKEN
+export KY_OUTER_URL="http://127.0.0.1:${OUTER_PORT}"
+export KY_LEDGER_URL="http://127.0.0.1:${LEDGER_PORT}"
+export KY_INNER_DATA="$ROOT/inner"
 
 PIDS=()
 cleanup() {
@@ -62,11 +62,11 @@ trap cleanup EXIT
 trap 'exit 0' INT TERM
 
 {
-  printf 'export SC_INNER_TOKEN=%q\n' "$SC_INNER_TOKEN"
-  printf 'export SC_LEDGER_TOKEN=%q\n' "$SC_LEDGER_TOKEN"
-  printf 'export SC_OUTER_URL=%q\n' "$SC_OUTER_URL"
-  printf 'export SC_LEDGER_URL=%q\n' "$SC_LEDGER_URL"
-  printf 'export SC_INNER_DATA=%q\n' "$SC_INNER_DATA"
+  printf 'export KY_INNER_TOKEN=%q\n' "$KY_INNER_TOKEN"
+  printf 'export KY_LEDGER_TOKEN=%q\n' "$KY_LEDGER_TOKEN"
+  printf 'export KY_OUTER_URL=%q\n' "$KY_OUTER_URL"
+  printf 'export KY_LEDGER_URL=%q\n' "$KY_LEDGER_URL"
+  printf 'export KY_INNER_DATA=%q\n' "$KY_INNER_DATA"
 } >"$SESSION"
 
 # サーバーには、置き場の鍵 (9 番) を渡さない。この手順が強制的に止められたときに、鍵が残らないようにする。
@@ -77,7 +77,7 @@ PIDS+=("$!")
 
 READY=0
 for _ in $(seq 1 50); do
-  if curl -s -o /dev/null "$SC_OUTER_URL/api/pubkey" && curl -s -o /dev/null "$SC_LEDGER_URL/permit"; then READY=1; break; fi
+  if curl -s -o /dev/null "$KY_OUTER_URL/api/pubkey" && curl -s -o /dev/null "$KY_LEDGER_URL/permit"; then READY=1; break; fi
   sleep 0.1
 done
 [ "$READY" = 1 ] || fail "サーバーが起動しない (ログ: $ROOT/outer.log $ROOT/ledger.log)"

@@ -78,7 +78,7 @@ form.addEventListener("submit", async (event) => {
     form.reset();
     message.textContent = `注文を受け付けました。注文の番号: ${orderId}`;
   } catch (error) {
-    message.textContent = `注文を送れませんでした。入力は残してあります。もう一度お試しください。(${error.message})`;
+    message.textContent = `注文を送れたか分かりません。すでに受け付けられている場合があります。入力は残してあります。(${error.message})`;
   } finally {
     submitButton.disabled = false;
   }

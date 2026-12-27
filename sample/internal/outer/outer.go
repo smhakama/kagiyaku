@@ -160,6 +160,10 @@ func (s *Server) loadOrder(id string) (Order, error) {
 	if err := json.Unmarshal(raw, &order); err != nil {
 		return Order{}, err
 	}
+	// 中身が壊れて別の番号や空になったファイルを、正しい注文として扱わない。
+	if order.OrderID != id { // 守り:ファイルの中の注文の番号
+		return Order{}, fmt.Errorf("注文のファイルの中の番号が、ファイルの名前と違う: %q", id)
+	}
 	return order, nil
 }
 

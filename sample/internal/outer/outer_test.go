@@ -499,3 +499,27 @@ func TestUnreadableCountsBrokenOrderFiles(t *testing.T) {
 		t.Fatalf("読めない注文を数えていない: %d %s", code, raw)
 	}
 }
+
+// 中の番号がファイルの名前と違う注文のファイルは、正しい注文として返さない。
+func TestOrderFileWithOtherIDInsideIsNotServed(t *testing.T) {
+	f := newFixture(t)
+	const id = "o-00000000000000000000000000000001"
+	for name, raw := range map[string]string{"別の番号": `{"order_id":"o-00000000000000000000000000000002","status":"received"}`, "空": `{}`} {
+		if err := os.MkdirAll(filepath.Join(f.dataDir, "orders"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(f.dataDir, "orders", id+".json"), []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		resp, err := http.Get(f.srv.URL + "/api/orders/" + id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+
+		if resp.StatusCode == http.StatusOK {
+			t.Fatalf("%s: 中の番号が違うファイルを、注文として返した", name)
+		}
+	}
+}
