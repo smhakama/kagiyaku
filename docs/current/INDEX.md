@@ -4,9 +4,9 @@
 
 | 話題 | 答えられる問い | 本文 | 最終確認日 |
 |---|---|---|---|
-| 進み具合と未決事項 | 今どこまで進んだか・何が決まっていないか | [PROGRESS.md](../../PROGRESS.md) | 2026-12-26 |
+| 進み具合と未決事項 | 今どこまで進んだか・何が決まっていないか | [PROGRESS.md](../../PROGRESS.md) | 2026-12-27 |
 | 決まり | 何をしてよく、何をしてはいけないか | [CLAUDE.md](../../CLAUDE.md) | 2026-12-26 |
-| 設計の骨組み | 全体がどう組み合わさるか・どの鍵で何を守るか・何を守らないか・何が未決か | [spec/design-skeleton.md](../spec/design-skeleton.md) | 2026-12-26 |
+| 設計の骨組み | 全体がどう組み合わさるか・どの鍵で何を守るか・何を守らないか・何が未決か | [spec/design-skeleton.md](../spec/design-skeleton.md) | 2026-12-27 |
 | 見本 (注文 1 件の流れ・鍵を捨てる流れ) | 何が動くか・どう動かすか・鍵をいつ捨てられるか・何を確かめ、何を確かめていないか・細部で仮に選んだことは何か | [sample/README.md](../../sample/README.md) | 2026-12-26 |
 | 目的の決定 | なぜ「設計の手本を公開する」を選んだか | [decisions/ADR-001-purpose-public-design-reference.md](../decisions/ADR-001-purpose-public-design-reference.md) | 2026-12-25 |
 | 4 区分の決定 | なぜ「誰が読めるか」で分け、EC を例にするか | [decisions/ADR-002-four-reader-classes.md](../decisions/ADR-002-four-reader-classes.md) | 2026-12-25 |
@@ -23,10 +23,11 @@
 | 見本の言語・封の方式・置き場の決定 | なぜ Go と HPKE か・外の部品をどう扱うか・見本のコードをどこに置くか・何が含まれないか | [decisions/ADR-013-sample-go-hpke.md](../decisions/ADR-013-sample-go-hpke.md) | 2026-12-26 |
 | 手本の主張の軸の決定 | 侵入を防ぎきることより何を目指すか・攻撃する側の狙いがどこへ移ると見たか・今の設計でどこまで言えるか | [decisions/ADR-014-claim-less-loot-notice-early.md](../decisions/ADR-014-claim-less-loot-notice-early.md) | 2026-12-26 |
 | 見本の第 2 段の決定 | 第 2 段で何を示すか・なぜ注文用と発送用の鍵を分けるか・鍵を捨てる日数をいつから数えるか | [decisions/ADR-015-sample-key-lifecycle.md](../decisions/ADR-015-sample-key-lifecycle.md) | 2026-12-26 |
+| 集計の道・開ける対象の縛り・鍵を置く所の決定 | D で足りない集計をどうするか・開封を何で縛るか・上限の数字をどう決めるか・鍵を置く所に何を求めるか | [decisions/ADR-016-aggregate-path-open-scope-key-holder.md](../decisions/ADR-016-aggregate-path-open-scope-key-holder.md) | 2026-12-27 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-25 |
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-25 |
 | ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-25 |
-| 会社の内側の守り | 内側で誰がどう封を開くか・保存の義務と届け先の関係はどこまで分かったか・どこが弱いか | [research/inner-defense.md](../research/inner-defense.md) | 2026-12-25 |
+| 会社の内側の守り | 内側で誰がどう封を開くか・保存の義務と届け先の関係はどこまで分かったか・どこが弱いか | [research/inner-defense.md](../research/inner-defense.md) | 2026-12-27 |
 | 攻撃する側の目での点検 | 文書どうしがどこで食い違うか・どんな攻撃の道が書かれていないか | [research/review-attacker-view-20261225.md](../research/review-attacker-view-20261225.md) | 2026-12-25 |
 | Windows での確認の結果の置き場 | 見本を Windows で動かして見た結果をどこにどう置くか・何を書くか | [research/verification/README.md](../research/verification/README.md) | 2026-12-26 |
 | 画面の確認 (2026-12-26) | 見本の画面を Windows のブラウザで動かして何を見たか・何を確かめられなかったか | [research/verification/20261226-画面の確認.md](../research/verification/20261226-画面の確認.md) | 2026-12-26 |
