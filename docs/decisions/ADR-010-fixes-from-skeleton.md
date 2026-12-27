@@ -1,7 +1,8 @@
 # ADR-010 骨組みにまとめる中で見つかった 5 件への手当て
 
 - 日付: 2026-12-25
-- 状態: 決定 (ユーザー)。[ADR-006](ADR-006-shipping-key-lifetime-and-archive.md)・[ADR-007](ADR-007-bulk-mail-consent-key.md)・[ADR-008](ADR-008-envelope-swap-match-leak-payment-key.md) を補う
+- 状態: 決定 (ユーザー)。[ADR-006](ADR-006-shipping-key-lifetime-and-archive.md)・[ADR-007](ADR-007-bulk-mail-consent-key.md)・[ADR-008](ADR-008-envelope-swap-match-leak-payment-key.md) を補う。
+  下の「封のし直しは 2 か所」は、この時点の数である。今は、請求の封・長期の控え・定期購入の分が加わった ([ADR-024](ADR-024-second-review-keep-shape-write-undecided.md) の N11)
 - 位置づけ: 検討中の設計。専門家の点検を受けていない
 
 決定を 1 つの流れに並べたときに見つかった食い違いと抜けへの手当てを決める。

@@ -1,7 +1,7 @@
 # ADR-009 点検で見つかった、重さ「中」の 7 件への手当て
 
 - 日付: 2026-12-25
-- 状態: 決定 (ユーザー)
+- 状態: 決定 (ユーザー)。IP アドレスと端末の識別の封を、2 人の公開鍵で二重にするかは、決めていない ([ADR-024](ADR-024-second-review-keep-shape-write-undecided.md) の N15)
 - 位置づけ: 検討中の設計。専門家の点検を受けていない
 
 点検 ([../research/review-attacker-view-20261225.md](../research/review-attacker-view-20261225.md)) の G4・G5・G7・G8・G9・G10・M9 への手当てを決める。
