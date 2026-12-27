@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"time"
 
+	"kagiyaku.example/sample/internal/clock"
 	"kagiyaku.example/sample/internal/innerstore"
 	"kagiyaku.example/sample/internal/keydrop"
 	"kagiyaku.example/sample/internal/keyring"
@@ -48,7 +49,7 @@ func dataDir() string {
 }
 
 func openRing() (*keyring.Ring, error) {
-	return keyring.New(filepath.Join(dataDir(), "keys"), time.Now)
+	return keyring.New(filepath.Join(dataDir(), "keys"), clock.Now)
 }
 
 func requireEnv(name string) string {
@@ -70,7 +71,7 @@ func openStore() (*innerstore.Store, error) {
 		return nil, err
 	}
 	// 目印は、鍵を捨てる判断にしか使わない。読めなくても、取り込み・開封・発送は止めない (drop-keys は、注文用の鍵を残す)。
-	if _, err := store.Since(time.Now()); errors.Is(err, innerstore.ErrBadMark) {
+	if _, err := store.Since(clock.Now()); errors.Is(err, innerstore.ErrBadMark) {
 		fmt.Fprintf(os.Stderr, "注意: %v。注文用の鍵は捨てられない。目印 (envelopes/.since) を確かめる\n", err)
 	} else if err != nil {
 		return nil, err

@@ -78,7 +78,7 @@ MUTATIONS=(
   "保管場所が鍵より新しければ捨てない|internal/keydrop/keydrop.go|if|"
   "作った時刻を読めない鍵は捨てない|internal/keydrop/keydrop.go|if|"
   "鍵を作る前に保管場所を用意する|cmd/inner/main.go|sed|s/if _, err := openStore(); err != nil { \/\/ 守り:鍵を作る前/if err := error(nil); err != nil { \/\/ 守り:鍵を作る前/"
-  "保管場所を開くときに目印を置く|cmd/inner/main.go|sed|s/store.Since(time.Now()); errors.Is(err, innerstore.ErrBadMark)/time.Now(), error(nil); errors.Is(err, innerstore.ErrBadMark)/"
+  "保管場所を開くときに目印を置く|cmd/inner/main.go|sed|s/store.Since(clock.Now()); errors.Is(err, innerstore.ErrBadMark)/clock.Now(), error(nil); errors.Is(err, innerstore.ErrBadMark)/"
   "目印の形|internal/innerstore/innerstore.go|if|"
   "一覧が埋まっていれば確かめられない|internal/keydrop/keydrop.go|if|"
   "読めない封は確かめられないに入れる|internal/keydrop/keydrop.go|sed|s/errors.Join(sinceErr, collectErr, storeErr)}/errors.Join(sinceErr, collectErr)}; _ = storeErr/"
