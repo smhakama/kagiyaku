@@ -30,6 +30,7 @@
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-27 |
 | ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-25 |
 | 会社の内側の守り | 内側で誰がどう封を開くか・保存の義務と届け先の関係はどこまで分かったか・どこが弱いか | [research/inner-defense.md](../research/inner-defense.md) | 2026-12-27 |
+| 鍵を置く所の調べ | 鍵の管理サービスと専用の装置が見本の封の方式を扱えるか・回数の制限を製品に任せられるか・秘密鍵を置く所の 3 段の例は何か・何を確かめていないか | [research/key-holder-survey.md](../research/key-holder-survey.md) | 2026-12-27 |
 | 攻撃する側の目での点検 | 文書どうしがどこで食い違うか・どんな攻撃の道が書かれていないか | [research/review-attacker-view-20261225.md](../research/review-attacker-view-20261225.md) | 2026-12-25 |
 | Windows での確認の結果の置き場 | 見本を Windows で動かして見た結果をどこにどう置くか・何を書くか | [research/verification/README.md](../research/verification/README.md) | 2026-12-26 |
 | 画面の確認 (2026-12-26) | 見本の画面を Windows のブラウザで動かして何を見たか・何を確かめられなかったか | [research/verification/20261226-画面の確認.md](../research/verification/20261226-画面の確認.md) | 2026-12-26 |
