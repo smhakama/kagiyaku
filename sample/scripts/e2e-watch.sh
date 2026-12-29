@@ -151,6 +151,22 @@ resume
 expect_halt "一覧の期限切れ (端末の時計を 400 日進めたと見立てる)" list_invalid --clock-add-days 400
 resume
 
+# --- 6b. 見回りが、つづけて終わらなければ止まる (ユーザーの決定 2026-12-29。終わらなかった見回りは、手で入れる) ---
+incomplete() {
+  [ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $KY_PATROL_TOKEN" -H 'Content-Type: application/json' \
+    -d "{\"shop\":\"$KY_WATCH_SHOP\",\"at\":\"2026-12-29T00:00:00Z\",\"ok\":false,\"incomplete\":true,\"checked\":1,\"list_version\":1,\"findings\":[]}" \
+    "$DESK_URL/patrol")" = 204 ] || fail "机が、終わらなかった見回りを受けなかった"
+}
+incomplete; incomplete
+expect halted false "終わらなかった見回り 2 回で、止まった"
+patrol >/dev/null; incomplete; incomplete
+expect halted false "合った見回りをはさんだのに、つづきを数えた"
+incomplete
+expect halted true "終わらなかった見回りが 3 回つづいたのに、止まっていない"
+[ "$(front_status /)" = 503 ] || fail "終わらない見回りで止めたのに、手前の入口が通している"
+ok "終わらなかった見回り: 2 回では止まらず、合った見回りをはさむと数え直し、3 回つづくと受付が止まった"
+resume
+
 # --- 7. 確かめが飾りでないこと: すり替えた画面を、すり替えていないと取り違えない ---
 out="$(patrol)"
 grep -q '"ok":true' <<<"$out" || fail "元に戻した後の見回りが合わない ($out)"

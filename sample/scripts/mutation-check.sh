@@ -107,6 +107,7 @@ MUTATIONS=(
   "食い違いの見回りで止める|internal/watchdesk/watchdesk.go|if|"
   "1 回の正しい画面で異常なしとしない|internal/watchdesk/watchdesk.go|sed|s/d.state.CleanCount >= d.cfg.CleanNeeded || /d.state.CleanCount >= 1 || /"
   "終わらなかった見回りを合った回に数えない|internal/watchdesk/watchdesk.go|if|"
+  "終わらない見回りがつづいたら止める|internal/watchdesk/watchdesk.go|if|"
   '知らせが来つづけても係に回す|internal/watchdesk/watchdesk.go|sed|s/ || d.state.PendingTotal >= 3\*d.cfg.CleanNeeded {/ {/'
   '再開で札を消せなければ止め直す|internal/watchdesk/watchdesk.go|sed|s/^\t\td.state.FrontHalted = false$/\t\t_ = 0/'
   '受け口は決めた件数ずつ返す|internal/receiver/receiver.go|sed|s/end := min(len(s.reports), max(after, 0)+pageSize)/end := len(s.reports)/'

@@ -3,6 +3,7 @@
 //
 //   - 見回りで食い違いが出たら、受付を止める (知らせが無くても)。
 //   - 顧客の知らせだけでは、止めない。知らせの後の見回りが、決めた回数つづけて正しければ、「再現しない」として係に回す。
+//   - 見回りが、決めた回数つづけて終わらなければ、受付を止める (ユーザー 2026-12-29。ADR-028 の 11)。
 //   - 再開は、人の操作でだけ行う。
 //
 // 検討中の見本であり、専門家の点検を受けていない。
@@ -83,7 +84,7 @@ type State struct {
 	Reports           int            `json:"reports"` // 重なりを除いた知らせの数
 	PatrolsOK         int            `json:"patrols_ok"`
 	PatrolsBad        int            `json:"patrols_bad"`
-	Escalations       int            `json:"escalations"`        // 係に回した回数 (「再現しない」と、見回りが終わらないとき)
+	Escalations       int            `json:"escalations"`        // 「再現しない」として係に回した回数
 	PendingTotal      int            `json:"pending_total"`      // 見直しに入ってからの、合った見回りの数 (知らせが来つづけても増える)
 	PatrolsIncomplete int            `json:"patrols_incomplete"` // 終わらなかった見回りの数
 	IncompleteRun     int            `json:"incomplete_run"`     // 終わらなかった見回りが、つづいている回数
@@ -289,13 +290,14 @@ func (d *Desk) TakePatrol(ctx context.Context, p Patrol) error {
 		return errors.New("watchdesk: 見回りの結果の形が正しくない")
 	}
 	d.record(event{Type: "patrol", Patrol: &p})
-	// 終わらなかった見回りは、合ったとも、食い違ったとも数えない。つづいたら、係に回す (止めるかは、決めていない)。
+	// 終わらなかった見回りは、合ったとも、食い違ったとも数えない。決めた回数つづいたら、受付を止める。
+	// すり替えた画面を全部送って、返事を終わらせない攻撃は、比べる所まで進ませないので、ここでしか止められない。
+	// 店の画面が遅いだけのときも止まる (店の端末から開けない状態が、つづいているとき)。
 	if p.Incomplete && len(p.Findings) == 0 { // 守り:終わらなかった見回りを合った回に数えない
 		d.state.PatrolsIncomplete++
 		d.state.IncompleteRun++
-		if d.state.IncompleteRun == d.cfg.CleanNeeded {
-			d.state.Escalations++
-			d.record(event{Type: "escalate", Detail: "店の端末の見回りが、つづけて終わらない。係が調べる"})
+		if d.state.IncompleteRun >= d.cfg.CleanNeeded { // 守り:終わらない見回りがつづいたら止める
+			return d.haltLocked(ctx, "店の端末の見回りが、つづけて終わらなかった")
 		}
 		return d.save()
 	}
@@ -336,7 +338,7 @@ func (d *Desk) Resume(ctx context.Context) error {
 		return errors.Join(err, d.save())
 	}
 	d.state.Halted, d.state.FrontHalted, d.state.Pending = false, false, false
-	d.state.HaltReason, d.state.CleanCount, d.state.PendingTotal = "", 0, 0
+	d.state.HaltReason, d.state.CleanCount, d.state.PendingTotal, d.state.IncompleteRun = "", 0, 0, 0
 	d.record(event{Type: "resume", Detail: "人の操作"})
 	return d.save()
 }

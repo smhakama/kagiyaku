@@ -328,37 +328,58 @@ func TestSteadyFalseReportsStillEscalate(t *testing.T) {
 	w.assertHalted(false)
 }
 
-// 終わらなかった見回りは、合った回に数えない。つづいたら係に回すが、止めない。
-func TestIncompletePatrolIsNotCleanAndEscalatesWhenRepeated(t *testing.T) {
+// 終わらなかった見回りは、合った回に数えない。決めた回数つづいたら、受付を止める。
+func TestIncompletePatrolIsNotCleanAndHaltsWhenRepeated(t *testing.T) {
 	w := newWorld(t)
 	w.send(w.report(testShop), 0)
 	w.poll()
 	incomplete := Patrol{Shop: testShop, At: testNow, Incomplete: true, Checked: 1}
-	for i := 1; i <= DefaultCleanNeeded+1; i++ {
-		if err := w.desk.TakePatrol(context.Background(), incomplete); err != nil {
+	take := func(p Patrol) {
+		t.Helper()
+		if err := w.desk.TakePatrol(context.Background(), p); err != nil {
 			t.Fatal(err)
 		}
-		s := w.desk.Snapshot()
-		want := 0
-		if i >= DefaultCleanNeeded {
-			want = 1
-		}
-		if !s.Pending || s.PatrolsOK != 0 || s.PatrolsIncomplete != i || s.Escalations != want {
+	}
+	for i := 1; i < DefaultCleanNeeded; i++ {
+		take(incomplete)
+		if s := w.desk.Snapshot(); !s.Pending || s.PatrolsOK != 0 || s.PatrolsIncomplete != i || s.Escalations != 0 {
 			t.Fatalf("%d 回目: %+v", i, s)
 		}
+		w.assertHalted(false)
 	}
-	w.assertHalted(false)
+	// 合った見回りが 1 回はさまると、つづきを数え直す。
 	w.patrol(true)
 	if s := w.desk.Snapshot(); s.IncompleteRun != 0 {
 		t.Fatalf("合った見回りの後も、つづきを数えている: %+v", s)
 	}
-	// 終わらなかった見回りでも、食い違いを 1 つでも見つけていれば、止める。
-	bad := incomplete
-	bad.Findings = []Finding{{Kind: receiver.KindPubKey, Path: "/api/pubkey"}}
-	if err := w.desk.TakePatrol(context.Background(), bad); err != nil {
+	for i := 1; i < DefaultCleanNeeded; i++ {
+		take(incomplete)
+	}
+	w.assertHalted(false)
+	take(incomplete)
+	w.assertHalted(true)
+	if s := w.desk.Snapshot(); s.PatrolsBad != 0 || s.HaltReason != "店の端末の見回りが、つづけて終わらなかった" {
+		t.Fatalf("止めた理由が違う: %+v", s)
+	}
+	// 再開したら、つづきは 0 から数える。
+	if err := w.desk.Resume(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	take(incomplete)
+	w.assertHalted(false)
+}
+
+// 終わらなかった見回りでも、食い違いを 1 つでも見つけていれば、すぐ止める。
+func TestIncompletePatrolWithFindingHaltsAtOnce(t *testing.T) {
+	w := newWorld(t)
+	p := Patrol{Shop: testShop, At: testNow, Incomplete: true, Checked: 1, Findings: []Finding{{Kind: receiver.KindPubKey, Path: "/api/pubkey"}}}
+	if err := w.desk.TakePatrol(context.Background(), p); err != nil {
 		t.Fatal(err)
 	}
 	w.assertHalted(true)
+	if s := w.desk.Snapshot(); s.PatrolsBad != 1 {
+		t.Fatalf("食い違いの見回りに数えていない: %+v", s)
+	}
 }
 
 // 手前の入口を再開した後に、内側の札を消せなかったら、入口を止め直す。

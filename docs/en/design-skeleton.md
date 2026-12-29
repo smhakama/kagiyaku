@@ -11,7 +11,7 @@ English translation of [design-skeleton.md](../spec/design-skeleton.md), transla
   **Everything else (signatures, match values, the billing envelope, the long-term archive, the double seal, subscriptions, the review staff, the key-keeper program, the restriction on what may be opened, mail, payment) is a design on paper only.**
 - **The part added on 2026-12-29 (§10 Watch) belongs to Phase 2.** It is not included in Version 1 (tag `v1.0.0`).
   The owner approved the direction one item at a time, and for the details, the owner approved the drafter's proposals together ([ADR-025](ADR-025-watch-by-users-what-it-protects.md), [ADR-026](ADR-026-watch-mechanism.md)).
-  It is a design on paper only, and there is no sample. Within §1 to §9, the places changed to match §10 are: the head of §1, items 1 and 31–38 of §7, item 2 of §8, and §9.
+  There is a sample only for the first half of the chain (`sample/README.md`, section "第 3 段", Japanese). The rest is on paper only. Within §1 to §9, the places changed to match §10 are: the head of §1, items 1 and 31–39 of §7, item 2 of §8, and §9.
 - This document gathers what was decided in the ADRs into one flow. The reasons and the history are in each ADR (§9).
   Not every detail is included (for example: the permissions of the key given to the payment company are in ADR-008, and the addressee of receipts is in ADR-009).
 - Detailed proposals for the mechanisms, and their weak points = [inner-defense.md](../research/inner-defense.md),
@@ -20,7 +20,7 @@ English translation of [design-skeleton.md](../spec/design-skeleton.md), transla
 ## 1. Scope of protection
 
 The axis of the thinking: rather than fully preventing intrusion, the aim is to reduce the amount that can be taken at one time, to make it so that data cannot be taken without staying inside, and to notice early
-([ADR-014](../decisions/ADR-014-claim-less-loot-notice-early.md)). Version 1 has no mechanism for noticing a swap of the page or of the public keys. In Phase 2, a design was written in §10 (under consideration. There is no sample, and it has not been verified.
+([ADR-014](../decisions/ADR-014-claim-less-loot-notice-early.md)). Version 1 has no mechanism for noticing a swap of the page or of the public keys. In Phase 2, a design was written in §10 (under consideration. There is a sample only for the first half of the chain, and it has only been run on one version of Firefox.
 Among the parts it depends on, who holds the common browser extension and the shop registry is not decided). "Noticing early" is not something that has been achieved.
 
 | What happens | What is aimed for |
@@ -182,7 +182,7 @@ A shop that uses this design should check with an expert itself and, if there is
 ## 7. What is not protected, and accepted weaknesses
 
 1. **A swap of the page's program.** If the outward-facing server stays taken over, the values are stolen before they are sealed. A swap of the public keys is the same.
-   In Phase 2, a design for noticing and stopping accepting orders was written in §10. There is no sample. The data of people who used the page before it is noticed cannot be protected by that design either (31–38).
+   In Phase 2, a design for noticing and stopping accepting orders was written in §10. There is a sample only for the first half of the chain. The data of people who used the page before it is noticed cannot be protected by that design either (31–39).
    A replacement of the shipping address can only be noticed through the report from the inner side. For unsigned orders, rewriting of the database or of the traffic cannot be stopped either.
    In an order by a person who does not register as a member, the envelope of the email address also passes through the outward-facing server together with the same order. Someone who can remake the shipping-address envelope
    is expected to be able to remake the address envelope too. In that case the report reaches the attacker, and the person cannot notice (whether the order number or a signature is applied to the contact envelope is not decided).
@@ -284,6 +284,14 @@ Items 31–38 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026).
 38. **What the reference does not decide, and what is not verified** (ADR-028). Not decided by the reference: the number of days of the shop registry's waiting time, and whether the route that distributes the registry is made redundant;
     whether a public log is added; what remains once the browsers' standard mechanism becomes usable; the wording and presentation of consent.
     What "in front of the server" is, for stopping accepting orders, depends on the shop's set-up. If the mechanism in front is taken, it cannot be stopped.
+39. **Weaknesses found by running the sample** (2026-12-29. Details are under "弱い所 (第 3 段)" in `sample/README.md`, Japanese).
+    The browser extension does not pass the contents to the page until the response ends. In an attack that sends the whole swapped page and never ends the response, no report comes from the customers' devices
+    (on the page of a person without the extension, the swapped contents run). The only means of stopping is that the patrol of the shop's device fails to finish a set number of times in a row (§10.3).
+    Because of this rule, accepting orders also stops when the shop's page is merely slow.
+    A response that the server side cut off partway is reported as a mismatch. When a user's connection drops partway, this may become a false report (not verified).
+    A style sheet served in a form that may be kept locally is sometimes not visible to the extension (seen on Firefox). The files of the page are assumed to be served in a form that is not kept locally.
+    Whether the manifest's version has gone back is not checked. If an old manifest that is still within its term is served again, it is not noticed (user, 2026-12-29: not included).
+    The absence of patrols is not itself treated as an abnormality. The page that the front returns while stopped is not in the manifest, so the extension treats it as a mismatch.
     While both the new and the old manifests are accepted, an attack that serves the old version is not noticed. People who only opened the page during the swap may not receive the notice.
     Whether the watch deters attacks before they happen has not been backed up by research.
     How reliably the browser extension can read the program that arrived, and whether it can be used on smartphones, are not verified.
@@ -291,7 +299,7 @@ Items 31–38 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026).
 ## 8. Provisional decisions and remaining points
 
 1. **Points left as provisional decisions.** That the retention duty does not extend to the shipping address has not been verified. It is left as a provisional decision, and opinions received after publication will be considered (the owner, 2026-12-26, ADR-012).
-2. **A mechanism for noticing a swap of the page and the public keys.** It was not put into Version 1 ([ADR-019](../decisions/ADR-019-phase1-version1-definition.md)). The direction was decided in Phase 2 and written in §10 (ADR-025, ADR-026). There is no sample, and undecided places remain (§7 item 38).
+2. **A mechanism for noticing a swap of the page and the public keys.** It was not put into Version 1 ([ADR-019](../decisions/ADR-019-phase1-version1-definition.md)). The direction was decided in Phase 2 and written in §10 (ADR-025, ADR-026). There is a sample only for the first half of the chain, and undecided places remain (§7 items 38 and 39).
 3. **A mechanism for the person to see the opening record of their own orders.** Not made in Version 1 (ADR-020).
 4. **Points placed out of scope** (ADR-023): the form of a membership site (it is only stated that it becomes the EC form minus shipping and order records), and how to choose the cryptographic components used in a real system.
 5. **Points not verified** (ADR-023): the legal treatment when encrypted data leaks (whether a report is required);
@@ -333,7 +341,7 @@ Items 31–38 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026).
 
 ## 10. Watch (Phase 2. Under consideration. Not included in Version 1)
 
-**This is a design on paper only. There is no sample, and it has not been run and checked.** The decisions are [ADR-025](ADR-025-watch-by-users-what-it-protects.md) and [ADR-026](ADR-026-watch-mechanism.md).
+**This is a design under consideration. There is a sample only for the first half of the chain (`sample/README.md`, section "第 3 段", Japanese), and it has only been run on one version of Firefox, by automated operation. The rest is on paper only.** The decisions are [ADR-025](ADR-025-watch-by-users-what-it-protects.md) and [ADR-026](ADR-026-watch-mechanism.md).
 The details were decided in [ADR-028](ADR-028-watch-details-sorted.md) (the drafter put forward the proposals and the owner approved them together). Literature and sites consulted = [references-phase2.md](references-phase2.md)
 
 ### 10.1 The thinking, and what is protected
@@ -402,6 +410,7 @@ Details (ADR-028):
 - Resuming is not automatic. A person decides after the outward-facing server has been rebuilt, the shipping public keys have been replaced, and agreement with the manifest has been confirmed.
 - People who used the page during the swap are informed. The range is taken to be from the time of the last patrol that "matched" to the time of the stop.
 - A report that arrived at only one of the intakes, an order whose envelope cannot be opened, and the inner signature that should be used once a month being used twice are also counted as reports of an anomaly.
+- If the patrol of the shop's device fails to finish a set number of times in a row (the load does not finish, or the body of the page cannot be compared), accepting orders is stopped (user, 2026-12-29. Item 11 of ADR-028). A patrol that did not finish is not counted as one that matched.
 - Changes to the shop registry (registration, key replacement, revocation) take effect after a waiting time, and the history is published (item 4 of ADR-026).
 
 ### 10.4 Values the shop decides
@@ -412,5 +421,6 @@ Details (ADR-028):
 | Number of report intakes | Two or more (redundancy is required. Item 5 of ADR-026) |
 | How long both the new and the old manifests are accepted | The shop decides |
 | How many patrol devices, and how many means of stopping accepting orders, to have | The shop decides. With only one, the watch stops if that one is blocked |
+| After how many unfinished patrols in a row accepting orders is stopped, and after how many seconds one patrol is cut off | The shop decides (the sample uses 3 times and 15 seconds). If small, it stops easily when the shop's page is merely slow. If large, an attack that never ends the response lasts longer |
 
-The weaknesses are in §7 items 31–38.
+The weaknesses are in §7 items 31–39.
