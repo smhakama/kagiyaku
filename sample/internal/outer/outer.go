@@ -516,14 +516,19 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 
 // contentSecurityPolicy は、画面が読み込めるものを自分のサーバーのものだけに絞る。
 // index.html の中の import map だけは、中身のハッシュで許す。
-func contentSecurityPolicy(indexHTML []byte) string {
+// receivers は、画面に入れる検査の知らせの宛先。設定のある置き場 (見守りを入れた見本) でだけ、送り先として足す。
+func contentSecurityPolicy(indexHTML []byte, receivers []string) string {
 	scriptSrc := "'self'"
 	if m := importMapPattern.FindSubmatch(indexHTML); m != nil {
 		sum := sha256.Sum256(m[1])
 		scriptSrc += " 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 	}
+	connectExtra := ""
+	for _, receiver := range receivers {
+		connectExtra += " " + receiver
+	}
 	return "default-src 'none'; script-src " + scriptSrc +
-		"; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		"; connect-src 'self'" + connectExtra + "; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 }
 
 func (s *Server) serveFile(name, contentType string) http.HandlerFunc {
@@ -539,7 +544,16 @@ func (s *Server) serveFile(name, contentType string) http.HandlerFunc {
 			writeError(w, err)
 			return
 		}
-		w.Header().Set("Content-Security-Policy", contentSecurityPolicy(index))
+		config, err := s.pageConfig()
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		var receivers []string
+		if config != nil {
+			receivers = config.Receivers
+		}
+		w.Header().Set("Content-Security-Policy", contentSecurityPolicy(index, receivers))
 		w.Header().Set("Content-Type", contentType)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")
@@ -589,6 +603,47 @@ func (s *Server) serveWatchList(name string) http.HandlerFunc {
 	}
 }
 
+// pageConfig は、画面に入れる検査の設定を読む。置いていなければ nil を返す (見守りを入れていない置き場)。
+// 形の違う設定は、使わない (受け口の宛先は、読み込みの制限の頭に入るため)。
+func (s *Server) pageConfig() (*watchlist.PageConfig, error) {
+	s.mu.Lock()
+	raw, err := os.ReadFile(s.watchPath("page-config.json"))
+	s.mu.Unlock()
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var config watchlist.PageConfig
+	if err := json.Unmarshal(raw, &config); err != nil || config.Validate() != nil { // 守り:形の違う設定を配らない
+		return nil, errors.New("outer: 画面の検査の設定の形が正しくない")
+	}
+	return &config, nil
+}
+
+// handleWatchConfig は、画面に入れる検査の設定を、プログラムの形で配る。
+// 置いていなければ、「設定なし」のプログラムを配る (画面は、検査なしで動く)。404 にはしない。
+// 画面は、この道を読み込めなければ動かない (読み込めないことを「設定なし」と同じに扱うと、検査を黙って外せるため)。
+func (s *Server) handleWatchConfig(w http.ResponseWriter, _ *http.Request) {
+	config, err := s.pageConfig()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	module := []byte(watchlist.NoPageConfigModule)
+	if config != nil {
+		if module, err = watchlist.PageConfigModule(*config); err != nil {
+			writeError(w, err)
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(module)
+}
+
 // vendorHandler は、HPKE の部品のファイルだけを出す。フォルダの一覧は出さない。
 func (s *Server) vendorHandler() http.Handler {
 	root := filepath.Join(s.webDir, "node_modules", "@hpke")
@@ -627,6 +682,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /app.js", s.serveFile("app.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /seal.mjs", s.serveFile("seal.mjs", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /style.css", s.serveFile("style.css", "text/css; charset=utf-8"))
+	mux.HandleFunc("GET /watch.mjs", s.serveFile("watch.mjs", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /watch-verify.mjs", s.serveFile("watch-verify.mjs", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET "+watchlist.PageConfigPath, s.handleWatchConfig)
 	mux.Handle("GET /vendor/@hpke/", s.vendorHandler())
 	return mux
 }

@@ -41,10 +41,15 @@ var (
 	ErrNotListed = errors.New("watchlist: 一覧に無い")
 
 	hashPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	// 受け口の宛先は、読み込みの制限 (CSP) の頭に入るので、決まった形だけを通す。
+	receiverPattern = regexp.MustCompile(`^https?://[A-Za-z0-9.\-]{1,200}(:[0-9]{1,5})?$`)
 
 	// 画面のファイルと、配る道の対応。外向きのサーバー (internal/outer の Handler) と同じにしておく。
-	screenFiles = map[string]string{"/": "index.html", "/app.js": "app.js", "/seal.mjs": "seal.mjs", "/style.css": "style.css"}
-	vendorDirs  = []string{"core/esm", "common/esm"}
+	screenFiles = map[string]string{
+		"/": "index.html", "/app.js": "app.js", "/seal.mjs": "seal.mjs", "/style.css": "style.css",
+		"/watch.mjs": "watch.mjs", "/watch-verify.mjs": "watch-verify.mjs",
+	}
+	vendorDirs = []string{"core/esm", "common/esm"}
 )
 
 // Signed は、署名の付いた一覧。Payload は、署名した JSON のバイト列を base64 にしたもの。
@@ -221,6 +226,51 @@ func (l PubKeys) Check(keyID, purpose, publicKey string) error {
 		return nil
 	}
 	return fmt.Errorf("%w: 公開鍵 %s (%s)", ErrNotListed, keyID, purpose)
+}
+
+// PageConfigPath は、画面に入れる検査の設定を配る道。プログラムの一覧に載せる。
+const PageConfigPath = "/watch-config.mjs"
+
+// NoPageConfigModule は、見守りを入れていない置き場で配る、「設定なし」のプログラム。
+const NoPageConfigModule = "export default null;\n"
+
+// PageConfig は、画面に入れる検査の設定。元になる公開鍵 (人の鍵の公開鍵) と、知らせの受け口の宛先。
+// 画面と一緒に配るので、画面ごと替えられると、設定ごと替えられる (docs/spec/design-skeleton.md §10.2)。
+type PageConfig struct {
+	RootPublicKey string   `json:"root_public_key"`
+	Receivers     []string `json:"receivers"`
+}
+
+// Validate は、設定の形を確かめる。
+func (c PageConfig) Validate() error {
+	raw, err := base64.StdEncoding.DecodeString(c.RootPublicKey)
+	if err != nil || len(raw) != ed25519.PublicKeySize {
+		return fmt.Errorf("%w: 人の公開鍵", ErrFormat)
+	}
+	distinct := map[string]bool{}
+	for _, receiver := range c.Receivers {
+		if !receiverPattern.MatchString(receiver) { // 守り:受け口の宛先の形
+			return fmt.Errorf("%w: 受け口の宛先", ErrFormat)
+		}
+		distinct[receiver] = true
+	}
+	if len(distinct) < 2 { // 守り:画面の検査の受け口は 2 つ以上
+		return fmt.Errorf("%w: 知らせの受け口は、別々のものを 2 つ以上にする", ErrFormat)
+	}
+	return nil
+}
+
+// PageConfigModule は、設定を、画面が読み込むプログラム (JavaScript の module) の形にする。
+// 配る側 (internal/outer) と、一覧に署名する側 (cmd/watchsign) が、同じバイト列を作るために、ここに置く。
+func PageConfigModule(c PageConfig) ([]byte, error) {
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return nil, err
+	}
+	return []byte("export default " + string(raw) + ";\n"), nil
 }
 
 // CollectFiles は、画面のファイルの場所から、配る道ごとのハッシュを作る。

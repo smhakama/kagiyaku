@@ -26,7 +26,8 @@ import (
 const usage = `使い方: watchsign <命令>
   keygen    人の鍵を作り、公開鍵を表示する          -key ファイル
   pubkey    人の鍵の公開鍵を表示する                -key ファイル
-  programs  画面のファイルの一覧に署名する          -key ファイル -web 画面の場所 -shop 店 -version 版 -days 期限の日数 -out 出す先
+  programs  画面のファイルの一覧に署名する          -key ファイル -web 画面の場所 -shop 店 -version 版 -days 期限の日数 -out 出す先 [-page-config 画面の検査の設定]
+  page-config 画面に入れる検査の設定を作る          -key ファイル -receivers 受け口,受け口 -out 出す先
   endorse   内側の署名の鍵を、期限つきで認める      -key ファイル -shop 店 -inner-pub 内側の公開鍵 -days 期限の日数 -out 出す先
   registry  見本の拡張が読む、手元の登録簿を作る    -key ファイル -shop 店 -receivers 受け口,受け口 -out 出す先`
 
@@ -76,6 +77,7 @@ func run(args []string) error {
 	days := fs.Int("days", 0, "期限の日数")
 	innerPub := fs.String("inner-pub", "", "内側の署名の鍵の公開鍵 (base64)")
 	receivers := fs.String("receivers", "", "知らせの受け口の宛先 (カンマ区切り)")
+	pageConfig := fs.String("page-config", "", "画面に入れる検査の設定のファイル (一覧に載せる)")
 	out := fs.String("out", "", "出す先のファイル")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
@@ -112,6 +114,22 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
+		if *pageConfig != "" {
+			// 設定も、プログラムの 1 つとして一覧に載せる (配るときの形のハッシュ)。
+			raw, err := os.ReadFile(*pageConfig)
+			if err != nil {
+				return err
+			}
+			var config watchlist.PageConfig
+			if err := json.Unmarshal(raw, &config); err != nil {
+				return err
+			}
+			module, err := watchlist.PageConfigModule(config)
+			if err != nil {
+				return err
+			}
+			files[watchlist.PageConfigPath] = watchlist.HashHex(module)
+		}
 		signed, err := watchlist.Sign(watchlist.KindPrograms, watchlist.Programs{
 			Kind: watchlist.KindPrograms, Shop: *shop, Version: *version, IssuedAt: now, ExpiresAt: now.AddDate(0, 0, *days), Files: files,
 		}, key)
@@ -135,6 +153,15 @@ func run(args []string) error {
 			return err
 		}
 		return writeJSON(*out, signed)
+	case "page-config":
+		if *out == "" || *receivers == "" {
+			return errors.New(usage)
+		}
+		config := watchlist.PageConfig{RootPublicKey: rootPub, Receivers: strings.Split(*receivers, ",")}
+		if err := config.Validate(); err != nil {
+			return err
+		}
+		return writeJSON(*out, config)
 	case "registry":
 		if *shop == "" || *out == "" || *receivers == "" {
 			return errors.New(usage)

@@ -18,7 +18,7 @@ and aims to publish it as documents and a small sample that other developers can
 Rather than keeping every intrusion out, the aim is to **reduce the amount that can be taken at one time, make it so that nothing can be taken without staying, and notice early**.
 Version 1 has no mechanism for noticing a swap of the screen's program. In Phase 2, we have started writing the design of a watch by users' devices
 (`docs/en/design-skeleton.md` §10, `docs/en/ADR-025-watch-by-users-what-it-protects.md` and `docs/en/ADR-026-watch-mechanism.md`).
-**It is a design under consideration. There is a sample only for the first half of the chain (swap → notice → report → re-check → stop accepting orders), and it has only been run on one version of Firefox, by automated operation (`sample/README.md`, section "第 3 段", Japanese). "Notice early" has not been achieved.** The outlook on how we proceed is in `ROADMAP.en.md`.
+**It is a design under consideration. There is a sample for the chain (swap → notice → report → re-check → stop accepting orders) and for the in-page check, and it has only been run on one version of Firefox, by automated operation (`sample/README.md`, section "第 3 段", Japanese). The in-page check misses the case where the whole page is replaced and the case where the correct file is returned only when it fetches again (a device with the extension noticed both). "Notice early" has not been achieved.** The outlook on how we proceed is in `ROADMAP.en.md`.
 
 ## The wall this project faces
 
@@ -36,7 +36,7 @@ The detailed points are in `docs/research/first-discussion-20261225.md`.
 
 ## The current stage
 
-- **There is a design skeleton and a small sample.** The sample makes only these work: the flow of one order, the flow of discarding a delivery key whose term has come, and the first half of the Phase 2 watch chain (using a Firefox extension).
+- **There is a design skeleton and a small sample.** The sample makes only these work: the flow of one order, the flow of discarding a delivery key whose term has come, and the Phase 2 watch chain (using a Firefox extension and an in-page check).
   The sample is in `sample/` (explained in `sample/README.md`).
 - **It is a design under consideration and has not been reviewed by a human expert.** Do not use it as it is in a production system.
 - **There are points that are not verified.** The combinations of device and browser in which the person's key can be derived from a passkey have not been verified on real devices.
@@ -51,7 +51,7 @@ The detailed points are in `docs/research/first-discussion-20261225.md`.
   This has not been confirmed by an expert. A shop that uses this design must check with an expert itself
   (`docs/decisions/ADR-012-provisional-no-retention-duty-for-address.md`).
 - Version 1 is the tag `v1.0.0`. What was taken to constitute Version 1 is in `docs/decisions/ADR-019-phase1-version1-definition.md`.
-  main is partway through Phase 2, which came after. A mechanism for noticing a swap of the screen and the public keys is not in Version 1; in Phase 2 we wrote its design and added the first half of a sample (`sample/README.md`, section "第 3 段", Japanese. The check that runs on every customer's device is not there yet).
+  main is partway through Phase 2, which came after. A mechanism for noticing a swap of the screen and the public keys is not in Version 1; in Phase 2 we wrote its design and added a sample (`sample/README.md`, section "第 3 段", Japanese).
 
 ## Reading order
 

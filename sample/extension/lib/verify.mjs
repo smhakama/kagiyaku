@@ -1,5 +1,7 @@
-// 見守りの一覧を確かめる (拡張の中身。Go の internal/watchlist と同じ決まり)。
+// 見守りの一覧を確かめる (Go の internal/watchlist と同じ決まり)。
 // ブラウザと Node.js の両方で動く、Web Crypto だけの部品。
+// 同じ中身を 2 か所に置く: 拡張 (extension/lib/verify.mjs) と、画面に入れる検査 (web/watch-verify.mjs)。
+// 片方だけを直さない (2 つが同じであることは、web/test/watch.test.mjs が見る)。
 //
 // 検討中の見本であり、専門家の点検を受けていない。
 // spec: docs/spec/design-skeleton.md §10.2・§10.3

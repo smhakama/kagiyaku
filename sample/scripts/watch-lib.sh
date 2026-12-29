@@ -82,7 +82,10 @@ watch_start() {
   "$bin/watchsign" endorse -key "$ROOT_KEY" -shop "$KY_WATCH_SHOP" -inner-pub "$(cat "$KY_INNER_DATA/watch/inner-sign.pub")" -days 60 \
     -out "$KY_INNER_DATA/watch/endorsement.json"
   # 人が、画面のファイルの一覧に署名して、外向きのサーバーの置き場に置く (画面の更新のときの手順の代わり)。
-  "$bin/watchsign" programs -key "$ROOT_KEY" -web web -shop "$KY_WATCH_SHOP" -version 1 -days 30 -out "$ROOT/outer/watch/programs.json"
+  # 画面に入れる検査の設定 (人の鍵の公開鍵と、受け口の宛先) も、プログラムの 1 つとして、一覧に載せる。
+  "$bin/watchsign" page-config -key "$ROOT_KEY" -receivers "${RECEIVER_A_URL},${RECEIVER_B_URL}" -out "$ROOT/outer/watch/page-config.json"
+  "$bin/watchsign" programs -key "$ROOT_KEY" -web web -shop "$KY_WATCH_SHOP" -version 1 -days 30 -out "$ROOT/outer/watch/programs.json" \
+    -page-config "$ROOT/outer/watch/page-config.json"
   # 内側が、今月の鍵を作り、公開鍵と、署名した公開鍵の一覧を届ける。
   "$bin/inner" rotate
 

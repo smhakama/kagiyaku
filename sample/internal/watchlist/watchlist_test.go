@@ -230,6 +230,8 @@ func TestCollectFilesMapsWebDirToURLPaths(t *testing.T) {
 	write("app.js", "app")
 	write("seal.mjs", "seal")
 	write("style.css", "css")
+	write("watch.mjs", "watch")
+	write("watch-verify.mjs", "verify")
 	write("node_modules/@hpke/core/esm/mod.js", "core")
 	write("node_modules/@hpke/core/esm/src/a.js", "a")
 	write("node_modules/@hpke/core/esm/mod.d.ts", "types")
@@ -244,6 +246,8 @@ func TestCollectFilesMapsWebDirToURLPaths(t *testing.T) {
 	want := map[string]string{
 		"/": HashHex([]byte("<html>")), "/app.js": HashHex([]byte("app")), "/seal.mjs": HashHex([]byte("seal")),
 		"/style.css":                      HashHex([]byte("css")),
+		"/watch.mjs":                      HashHex([]byte("watch")),
+		"/watch-verify.mjs":               HashHex([]byte("verify")),
 		"/vendor/@hpke/core/esm/mod.js":   HashHex([]byte("core")),
 		"/vendor/@hpke/core/esm/src/a.js": HashHex([]byte("a")),
 		"/vendor/@hpke/common/esm/mod.js": HashHex([]byte("common")),
@@ -286,5 +290,36 @@ func TestKeyFileRoundTripAndMode(t *testing.T) {
 	}
 	if _, err := GenerateKeyFile(path); err == nil {
 		t.Fatal("すでにある鍵を上書きした")
+	}
+}
+
+func TestPageConfigValidatesKeyAndReceivers(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	good := PageConfig{RootPublicKey: key, Receivers: []string{"http://127.0.0.1:8099", "https://report.example"}}
+	if err := good.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	module, err := PageConfigModule(good)
+	want := `export default {"root_public_key":"` + key + `","receivers":["http://127.0.0.1:8099","https://report.example"]};` + "\n"
+	if err != nil || string(module) != want {
+		t.Fatalf("配る形が期待と違う: %q %v", module, err)
+	}
+	bad := map[string]PageConfig{
+		"鍵が短い":          {RootPublicKey: base64.StdEncoding.EncodeToString(make([]byte, 31)), Receivers: good.Receivers},
+		"鍵が base64 でない": {RootPublicKey: "***", Receivers: good.Receivers},
+		"受け口が 1 つ":      {RootPublicKey: key, Receivers: good.Receivers[:1]},
+		"受け口が同じもの 2 つ":  {RootPublicKey: key, Receivers: []string{"http://a", "http://a"}},
+		"受け口に空白":        {RootPublicKey: key, Receivers: []string{"http://a", "http://b 'unsafe-inline'"}},
+		"受け口に区切り":       {RootPublicKey: key, Receivers: []string{"http://a", "http://b;script-src *"}},
+		"受け口に道":         {RootPublicKey: key, Receivers: []string{"http://a", "http://b/x"}},
+		"受け口が http でない": {RootPublicKey: key, Receivers: []string{"http://a", "data:x"}},
+	}
+	for name, config := range bad {
+		if err := config.Validate(); !errors.Is(err, ErrFormat) {
+			t.Errorf("%s: got %v", name, err)
+		}
+		if _, err := PageConfigModule(config); err == nil {
+			t.Errorf("%s: 配る形を作れた", name)
+		}
 	}
 }

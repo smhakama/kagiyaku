@@ -5,7 +5,7 @@
 - Date: 2026-12-29
 - Status: decided (the owner). The idea (the chōkai) was put forward by the owner. For the translation of it into a design, the drafter put forward proposals and the owner gave an OK to each item.
   The places where an individual OK was not confirmed are written separately, under "Places not confirmed" below
-- Position: a design under consideration. Not reviewed by a human expert. **When this was written there was no sample. On 2026-12-29 a sample for the first half of the chain was written (`sample/README.md`, section "第 3 段", Japanese; it has only been run on one version of Firefox)**
+- Position: a design under consideration. Not reviewed by a human expert. **When this was written there was no sample. On 2026-12-29 a sample for the chain and for the in-page check was written (`sample/README.md`, section "第 3 段", Japanese; it has only been run on one version of Firefox)**
 
 The discussion that comes before entering the mechanism for noticing a swap of the screen and the public keys (item 2 of [ADR-014](../decisions/ADR-014-claim-less-loot-notice-early.md), and [ADR-019](../decisions/ADR-019-phase1-version1-definition.md)) was held on 2026-12-29.
 Discussion notes = [../research/ideas/20261229-町会の見守り.md](../research/ideas/20261229-町会の見守り.md). The decision on the mechanism = [ADR-026](ADR-026-watch-mechanism.md).
@@ -90,6 +90,6 @@ The rest of the second point (postponing patrols between shops; not including vo
 - Whether the watch holds attacks down before they happen: we have not looked for supporting evidence. We write it only as "the aim".
 - The parts of the watch (the browser extension, the registry, the report intakes, the signing keys) become new targets. The weaknesses are written in ADR-026 and in §7 of the design skeleton.
 - **Even with the design written, "notice early" is not filled in.** The means of noticing a wholesale swap leans on the common browser extension and the shop registry.
-  Who holds these two is not decided in the reference (ADR-026). There is a sample only for the first half of the chain (2026-12-29).
+  Who holds these two is not decided in the reference (ADR-026). There is a sample for the chain and for the in-page check (2026-12-29).
 
 Consolidated document = [design-skeleton.md](design-skeleton.md) §1 and §10

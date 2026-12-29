@@ -33,7 +33,8 @@ cleanup() {
 trap cleanup EXIT
 
 watch_env
-KY_DESK_INTERVAL=300ms watch_start bin
+# 確認用の「乗っ取られた外向きの役」を、あいだに入れて起こす (ふだんは、そのまま通す。6c で使う)。
+KY_WATCH_TAKEN=1 KY_DESK_INTERVAL=300ms watch_start bin
 REGISTRY="$ROOT/ext/customer/registry.json"
 N=0
 
@@ -166,6 +167,42 @@ expect halted true "終わらなかった見回りが 3 回つづいたのに、
 [ "$(front_status /)" = 503 ] || fail "終わらない見回りで止めたのに、手前の入口が通している"
 ok "終わらなかった見回り: 2 回では止まらず、合った見回りをはさむと数え直し、3 回つづくと受付が止まった"
 resume
+
+# --- 6c. 画面に入れる検査 (web/watch.mjs。顧客の画面の代わりの道具で動かす。ブラウザではない) ---
+page_check() { node scripts/page-check-standin.mjs "$KY_WATCH_SHOP"; }
+reports_now() { field reports; }
+out="$(page_check)"
+[ "$out" = '{"config":true,"programs":{"ok":true,"reason":"","findings":[],"reported":0},"key":{"ok":true,"reason":"","findings":[],"reported":0}}' ] \
+  || fail "すり替えていないのに、画面の検査が合わない ($out)"
+before="$(reports_now)"
+scripts/watch-swap.sh "$ROOT" pubkey >/dev/null
+out="$(page_check)"
+grep -q '"key":{"ok":false,"reason":"found","findings":\[{"kind":"pubkey","path":"/api/pubkey"' <<<"$out" || fail "公開鍵だけのすり替えに、画面の検査が気づかない ($out)"
+grep -q '"programs":{"ok":true' <<<"$out" || fail "公開鍵だけのすり替えで、プログラムの検査が食い違った ($out)"
+wait_field reports $((before + 1))
+expect pending true "画面の検査の知らせで、見直しに入っていない"
+expect halted false "画面の検査の知らせだけで、止まった"
+expect_halt "公開鍵だけのすり替え (画面の検査が気づいて知らせ、残っている受け口を通って、机に 1 件として届いた)" pubkey
+resume
+scripts/watch-swap.sh "$ROOT" vendor >/dev/null
+out="$(page_check)"
+grep -q '"programs":{"ok":false,"reason":"found","findings":\[{"kind":"mismatch","path":"/vendor/@hpke/core/esm/mod.js"' <<<"$out" || fail "外の部品の書き換えに、画面の検査が気づかない ($out)"
+scripts/watch-swap.sh "$ROOT" nolist >/dev/null
+out="$(page_check)"
+grep -q '"programs":{"ok":false,"reason":"unable","findings":\[{"kind":"list_invalid"' <<<"$out" || fail "一覧を配らないのに、画面の検査が終わった ($out)"
+scripts/watch-swap.sh "$ROOT" off >/dev/null
+ok "画面の検査: すり替えなしでは合い、公開鍵だけのすり替え・外の部品の書き換え・一覧を配らない、に気づいた (検査の設定をそのまま残した差し替え)"
+# 画面の検査の弱み: 取り直しにだけ本物を返されると、見逃す。丸ごとの差し替えでは、検査ごと外される。
+scripts/watch-swap.sh "$ROOT" twoface >/dev/null
+swapped="$(curl -s -H 'Sec-Fetch-Dest: script' "$KY_WATCH_SHOP/vendor/@hpke/core/esm/mod.js" | grep -c 'taken ran' || true)"
+[ "$swapped" = 1 ] || fail "前提: スクリプトとして読み込むときに、すり替えた部品が出ていない"
+out="$(page_check)"
+grep -q '"programs":{"ok":true' <<<"$out" || fail "取り直しにだけ本物を返す差し替えを、画面の検査が見つけた (弱みの説明と合わない: $out)"
+scripts/watch-swap.sh "$ROOT" all >/dev/null
+grep -q '^const watchConfig = null;$' <(curl -s "$KY_WATCH_SHOP/app.js") || fail "前提: 丸ごと差し替えた画面から、検査が外れていない"
+scripts/watch-swap.sh "$ROOT" off >/dev/null
+[ "$(field halted)" = false ] || resume
+ok "画面の検査の弱み: 取り直しにだけ本物を返す差し替えは、見逃した。丸ごとの差し替えでは、検査が外れている (気づくのは拡張)"
 
 # --- 7. 確かめが飾りでないこと: すり替えた画面を、すり替えていないと取り違えない ---
 out="$(patrol)"

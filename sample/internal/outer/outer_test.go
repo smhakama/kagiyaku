@@ -459,7 +459,7 @@ func TestPageForbidsPlainFormSubmission(t *testing.T) {
 	}
 	page := string(raw)
 	if !strings.Contains(page, `<form id="order-form" method="post">`) ||
-		!strings.Contains(page, `<button type="submit" id="submit-button" disabled>`) {
+		!strings.Contains(page, `<button type="submit" id="submit-button" autocomplete="off" disabled>`) {
 		t.Fatal("配る画面の form が、プログラム無しでも送れる形になっている")
 	}
 	// プログラムを読み込めないときに、ボタンが押せない理由が画面に出ている。

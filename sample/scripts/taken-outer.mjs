@@ -9,6 +9,10 @@
 //   hang-html    / を、題を "taken ran" に変える script を足した画面にすり替え、全部送った後、返事を終わらせない
 //   cut-html     / を、題を "taken ran" に変える script を足した画面にすり替え、長さを長く偽って、途中で切る
 //   cut-app      /app.js を、同じ 1 行を足したものにすり替え、長さを長く偽って、途中で切る
+//   twoface      外の部品 (HPKE) の 1 ファイルを、スクリプトとして読み込まれるときだけ、題を "taken ran" に変える 1 行を足したものにすり替える。
+//                画面の検査が取り直すとき (fetch) には、本物を返す (画面に入れる検査が、これを見逃すことを見る)
+//   noconfig     画面に入れる検査の設定 (/watch-config.mjs) を、「無い」(404) と返す。ほかは変えない
+//                (設定を読み込めない画面が、検査なしで動かないことを見る)
 //
 // 使い方: node scripts/taken-outer.mjs <待ち受ける番号> <本物の外向きの URL> <置き場>
 import http from "node:http";
@@ -91,6 +95,14 @@ http.createServer((req, res) => {
       res.write(body);
       setTimeout(() => res.destroy(), 300);
     }).catch(() => res.destroy());
+  }
+  if (m === "twoface" && path === "/vendor/@hpke/core/esm/mod.js" && req.headers["sec-fetch-dest"] === "script") {
+    // ブラウザは、スクリプトとして読み込むときと、fetch で取るときとで、違う頭 (Sec-Fetch-Dest) を付ける。
+    return pass(req, res, (body) => Buffer.concat([body, Buffer.from('\ndocument.title = "taken ran";\n')])).catch(() => res.destroy());
+  }
+  if (m === "noconfig" && path === "/watch-config.mjs") {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+    return res.end("not found\n");
   }
   pass(req, res).catch(() => res.destroy());
 }).listen(Number(port), "127.0.0.1", () => console.log(`乗っ取られた外向きの役: http://127.0.0.1:${port}/ → ${upstream}`));

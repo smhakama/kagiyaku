@@ -114,6 +114,12 @@ MUTATIONS=(
   "机の合言葉|internal/watchdesk/watchdesk.go|if|"
   "札があれば封を取りに行かない|cmd/inner/watch.go|if|"
   "受け口は 2 つ以上|cmd/watchsign/main.go|if|"
+  "画面の検査の受け口は 2 つ以上|internal/watchlist/watchlist.go|if|"
+  "受け口の宛先の形|internal/watchlist/watchlist.go|if|"
+  "形の違う設定を配らない|internal/outer/outer.go|if|"
+  '画面の検査の送り先だけを足す|internal/outer/outer.go|sed|s#connectExtra += " " + receiver#connectExtra += receiver[:0]#'
+  '設定を一覧に載せる|cmd/watchsign/main.go|sed|s#files\[watchlist.PageConfigPath\] = watchlist.HashHex(module)#_ = module#'
+  '新しい画面のファイルを一覧に載せる|internal/watchlist/watchlist.go|sed|s#"/watch.mjs": "watch.mjs", "/watch-verify.mjs": "watch-verify.mjs",#"/watch.mjs": "watch.mjs",#'
   "受け口は 2 つ以上|cmd/watchdesk/main.go|if|"
   "form の送信を止める|internal/outer/outer.go|sed|s# form-action 'none';##"
 )

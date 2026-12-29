@@ -4,7 +4,7 @@
 
 - Date: 2026-12-29
 - Status: decided (the owner). The proposals were put forward by the drafter, and the owner gave an OK to each item. The section "Proposals for details" has not received individual OKs
-- Position: a design under consideration. Not reviewed by a human expert. **When this was written there was no sample. On 2026-12-29 a sample for the first half of the chain was written (`sample/README.md`, section "第 3 段", Japanese; it has only been run on one version of Firefox)**
+- Position: a design under consideration. Not reviewed by a human expert. **When this was written there was no sample. On 2026-12-29 a sample for the chain and for the in-page check was written (`sample/README.md`, section "第 3 段", Japanese; it has only been run on one version of Firefox)**
 
 The thinking, and what it protects = [ADR-025](ADR-025-watch-by-users-what-it-protects.md). Discussion notes = [../research/ideas/20261229-町会の見守り.md](../research/ideas/20261229-町会の見守り.md).
 
@@ -74,7 +74,8 @@ About (b), all this reference writes is the conditions to be met and the weaknes
 **While (b) does not exist, the only means of noticing a wholesale swap is the patrol by the shop's device.** If the shop's device is recognised, it does not work.
 
 A shop can set up the report intakes by itself. However, the browser extension learns the destinations of the intakes from the registry. While (b) does not exist, what reaches the intakes is only the reports from the in-page check and the test reports from the shop's device.
-The in-page check also, when it finds a mismatch, tells the person and sends a report to the intakes (proposal). Its destination arrives together with the page, so if the whole page is swapped, the report is not sent.
+The in-page check also, when it finds a mismatch, tells the person and sends a report to the intakes (made a decision in ADR-028 item 8). Its destination arrives together with the page, so if the whole page is swapped, the report is not sent.
+The in-page check cannot read the program that arrived and is running, so it fetches the files again and compares them. It misses a swap when the correct file is returned only to the second fetch (seen in the sample on 2026-12-29; an accepted weakness in ADR-028).
 
 ## Proposals for details (have not received individual OKs)
 
@@ -140,7 +141,7 @@ What is not verified:
   2026-12-29: on Firefox 162, the sample's extension could read the responses for the HTML, the scripts, the style sheet and the public key. A style sheet served in a form that may be kept locally was sometimes not visible (`docs/research/verification/20261229-見守りの通しの確認.md`, Japanese).
 - How far browser extensions can be used in smartphone browsers (only secondary information was seen).
 - The right values for the length of the cooldown, the patrol interval, and the number of report intakes.
-- Whether the sample's screen (`sample/web/`) has a form that fits this check. 2026-12-29: for the extension's check, it could be used as it is (the in-page check has not been looked at yet).
+- Whether the sample's screen (`sample/web/`) has a form that fits this check. 2026-12-29: for the extension's check, it could be used as it is. The in-page check was added with two more program files and one path that serves its settings (`docs/research/verification/20261229-画面に入れる検査の確認.md`, Japanese).
 
 ## Accepted weaknesses
 
