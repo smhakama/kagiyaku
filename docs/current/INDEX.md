@@ -5,9 +5,11 @@
 | 話題 | 答えられる問い | 本文 | 最終確認日 |
 |---|---|---|---|
 | 入口 | このプロジェクトは何か・何が弱いか・どの順に読むか・ライセンスは何か | [README.md](../../README.md)・[LICENSE](../../LICENSE) | 2026-12-27 |
-| 進み具合と未決事項 | 今どこまで進んだか・何が決まっていないか | [PROGRESS.md](../../PROGRESS.md) | 2026-12-27 |
+| 進み具合と未決事項 | 今どこまで進んだか・何が決まっていないか | [PROGRESS.md](../../PROGRESS.md) | 2026-12-29 |
+| 見通し (ロードマップ) | これから何を、どの順で進めるか・何が決まっていないか | [ROADMAP.md](../../ROADMAP.md) | 2026-12-29 |
+| 英語版 | 英語で読める文書はどれか・どれが元か | [README.en.md](../../README.en.md)・[ROADMAP.en.md](../../ROADMAP.en.md)・[en/README.md](../en/README.md) | 2026-12-29 |
 | 決まり | 何をしてよく、何をしてはいけないか | [CLAUDE.md](../../CLAUDE.md) | 2026-12-27 |
-| 設計の骨組み | 全体がどう組み合わさるか・どの鍵で何を守るか・何を守らないか・何を決めていないか・何が仮決めで、何を確かめていないか | [spec/design-skeleton.md](../spec/design-skeleton.md) | 2026-12-27 |
+| 設計の骨組み | 全体がどう組み合わさるか・どの鍵で何を守るか・何を守らないか・何を決めていないか・何が仮決めで、何を確かめていないか・見守り (フェイズ 2) がどう動くか | [spec/design-skeleton.md](../spec/design-skeleton.md) | 2026-12-29 |
 | 見本 (注文 1 件の流れ・鍵を捨てる流れ) | 何が動くか・どう動かすか・鍵をいつ捨てられるか・何を確かめ、何を確かめていないか・細部で仮に選んだことは何か | [sample/README.md](../../sample/README.md) | 2026-12-27 |
 | 目的の決定 | なぜ「設計の手本を公開する」を選んだか | [decisions/ADR-001-purpose-public-design-reference.md](../decisions/ADR-001-purpose-public-design-reference.md) | 2026-12-27 |
 | 4 区分の決定 | なぜ「誰が読めるか」で分け、EC を例にするか | [decisions/ADR-002-four-reader-classes.md](../decisions/ADR-002-four-reader-classes.md) | 2026-12-27 |
@@ -33,6 +35,10 @@
 | 名前を kagiyaku にする決定 | なぜ名前を変えたか・どの候補と比べたか・何を確かめていないか | [decisions/ADR-022-name-kagiyaku.md](../decisions/ADR-022-name-kagiyaku.md) | 2026-12-27 |
 | 2026-12-27 の点検への手当ての決定 | 封をいつ開くか・どの係がどの封を開くか・請求の封を誰が作るか・まとめて開く作業は何か・何を受け入れたか | [decisions/ADR-023-fixes-from-review-20261227.md](../decisions/ADR-023-fixes-from-review-20261227.md) | 2026-12-27 |
 | 2 回目の点検の扱いの決定 | ADR-023 で変えた形を残すか・どの食い違いを文言で解いたか・何を決めていないか・条件 2 と条件 4 をどう読むか | [decisions/ADR-024-second-review-keep-shape-write-undecided.md](../decisions/ADR-024-second-review-keep-shape-write-undecided.md) | 2026-12-27 |
+| 見守りの考え方と、守るものの決定 (フェイズ 2) | なぜ利用者の端末を見張りにするか・何を守り、最小と最大でどこまで失うか・何を確かめていないか・フェイズ 2 の線は決まっているか | [decisions/ADR-025-watch-by-users-what-it-protects.md](../decisions/ADR-025-watch-by-users-what-it-protects.md) | 2026-12-29 |
+| 見守りの仕組みの決定 (フェイズ 2) | 検査を誰の端末でどう行うか・一覧に誰が署名するか・店の登録簿とは何か・知らせをどこへ送るか・誰が受付を止めるか・手本では何を決めないか | [decisions/ADR-026-watch-mechanism.md](../decisions/ADR-026-watch-mechanism.md) | 2026-12-29 |
+| フェイズ 2 で参考にした文献とサイト | どの文献とサイトを、どこまで読んで、何に使ったか・何が見つからなかったか | [research/references-phase2.md](../research/references-phase2.md) | 2026-12-29 |
+| 町会の見守りの議論の記録 (2026-12-29) | 議論で何が出て、どれが決まった方向で、どれが案のままか・設計に入れなかった考えは何か | [research/ideas/20261229-町会の見守り.md](../research/ideas/20261229-町会の見守り.md) | 2026-12-29 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-27 |
 | データの仕分け | どのデータを誰が読めるようにするか・注文がどう流れるか・どこが弱いか | [research/data-classification-ec.md](../research/data-classification-ec.md) | 2026-12-27 |
 | ログインと登録し直し | どうログインするか・鍵や端末をなくしたらどうなるか・どこが弱いか | [research/login-and-recovery.md](../research/login-and-recovery.md) | 2026-12-27 |

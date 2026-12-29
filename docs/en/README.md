@@ -1,0 +1,24 @@
+# English translations
+
+These are English translations made on 2026-12-29 by the AI assistant that drafted the documents.
+The Japanese versions are the source. Where the two differ, the Japanese version is correct.
+
+Everything described is a design under consideration and has not been reviewed by a human expert.
+
+## Translated files
+
+At the repository root:
+
+- [README.en.md](../../README.en.md) — what the project is, its current stage, and the reading order (source: [README.md](../../README.md))
+- [ROADMAP.en.md](../../ROADMAP.en.md) — the outlook on how the project proceeds; not a promise, no dates (source: [ROADMAP.md](../../ROADMAP.md))
+
+In `docs/en/`:
+
+- [design-skeleton.md](design-skeleton.md) — the design skeleton (source: [../spec/design-skeleton.md](../spec/design-skeleton.md))
+- [ADR-025-watch-by-users-what-it-protects.md](ADR-025-watch-by-users-what-it-protects.md) — Phase 2: the watch by users' devices, what it protects and the range of loss (source: [../decisions/ADR-025-watch-by-users-what-it-protects.md](../decisions/ADR-025-watch-by-users-what-it-protects.md))
+- [ADR-026-watch-mechanism.md](ADR-026-watch-mechanism.md) — the watch mechanism: two checks, signed manifests, shop registry, report intakes, three tiers of stopping accepting orders (source: [../decisions/ADR-026-watch-mechanism.md](../decisions/ADR-026-watch-mechanism.md))
+- [references-phase2.md](references-phase2.md) — the literature and sites referred to in Phase 2, and how far each was read (source: [../research/references-phase2.md](../research/references-phase2.md))
+
+## Japanese only
+
+The other documents exist only in Japanese: ADR-001 to ADR-024 (`docs/decisions/`), the research notes (`docs/research/`), `sample/README.md` and `PROGRESS.md`.
