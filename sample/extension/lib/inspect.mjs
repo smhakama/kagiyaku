@@ -1,0 +1,110 @@
+// 届いた応答 1 つを、一覧と比べて、食い違いを返す (拡張と、開発機の代わりの見回りが使う)。
+// ブラウザの口には触らない。入ってくるのは、要求の種類・宛先・中身のバイト列と、確かめ済みの一覧である。
+//
+// 検討中の見本であり、専門家の点検を受けていない。
+// spec: docs/spec/design-skeleton.md §10.3
+import { WatchError, checkProgram, checkPubKey, sha256Hex, verifyPrograms, verifyPubKeys } from "./verify.mjs";
+
+export const PUBKEY_PATH = "/api/pubkey";
+export const LIST_PATHS = ["/watch/programs.json", "/watch/pubkeys.json"];
+// 画面を作るもの。画像や、注文を送る要求は、プログラムとして比べない。
+const PROGRAM_TYPES = new Set(["main_frame", "sub_frame", "script", "stylesheet", "object", "xslt"]);
+// 画面のスクリプトが fetch で取るもの。一覧と公開鍵は、この種類のときだけ、別の扱いにする。
+const DATA_TYPES = new Set(["xmlhttprequest"]);
+
+// loadLists は、店から 2 つの一覧を取り、登録簿の公開鍵で確かめる。
+// 取れない・署名が合わない・期限が切れているときは、その一覧を null にし、理由を error に入れる (止める側に倒す)。
+export async function loadLists(fetchJson, origin, rootPublicKey, now) {
+  const lists = { programs: null, pubkeys: null, programsError: null, pubkeysError: null };
+  try {
+    lists.programs = await verifyPrograms(await fetchJson(origin + LIST_PATHS[0]), rootPublicKey, origin, now);
+  } catch (e) {
+    lists.programsError = e instanceof WatchError ? e.code : "missing";
+  }
+  try {
+    lists.pubkeys = await verifyPubKeys(await fetchJson(origin + LIST_PATHS[1]), rootPublicKey, origin, now);
+  } catch (e) {
+    lists.pubkeysError = e instanceof WatchError ? e.code : "missing";
+  }
+  return lists;
+}
+
+// isOwnRequest は、拡張が自分の裏の画面から出した要求 (一覧を取る・知らせを送る・公開鍵を見回る) かを返す。
+// そういう要求は、タブに属さない。見回りで開いたタブの本文は、出どころが拡張になるが、タブに属するので、比べる側に入れる
+// (出どころだけで見分けると、見回りが画面の本文を比べなくなる。Firefox で動かして見つけた)。
+export function isOwnRequest(details, ownPrefix) {
+  if (details.tabId !== -1) return false; // 守り:タブの中の要求は自分の要求として通さない
+  return (details.originUrl ?? "").startsWith(ownPrefix) || (details.documentUrl ?? "").startsWith(ownPrefix);
+}
+
+// kindOf は、この要求を、何として比べるかを返す: "program"・"pubkey"・null (比べない)。
+export function kindOf(type, url) {
+  // 種類を先に見る。画面として開かれるもの・スクリプトとして読まれるものは、道が何であっても、プログラムとして比べる
+  // (公開鍵や一覧の道に、画面として動く中身を返されても、通さないため)。
+  if (PROGRAM_TYPES.has(type)) return "program"; // 守り:種類を道より先に見る
+  if (!DATA_TYPES.has(type)) return null;
+  const u = new URL(url);
+  if (LIST_PATHS.includes(u.pathname)) return null; // 一覧そのもの。署名で確かめる。
+  return u.pathname === PUBKEY_PATH ? "pubkey" : null;
+}
+
+// redirectFinding は、比べる対象の要求に、店が回送 (300 番台) を返したときの食い違いを作る。
+// 回送の先は、比べられない所かもしれないので、見本の店は回送を使わないものとして、止める側に倒す。
+export function redirectFinding(type, url, statusCode) {
+  if (statusCode < 300 || statusCode > 399 || kindOf(type, url) === null) return null; // 守り:回送を食い違いにする
+  const u = new URL(url);
+  return { kind: "not_listed", path: u.pathname + u.search, sha256: "", list_version: 0 };
+}
+
+// afterWithheld は、食い違いの候補の中身を渡さなかった後に、その要求の終わり方を見て、どう扱うかを返す。
+//   "ignore" = 知らせない。利用者が自分で読み込みをやめた (別の所へ移る・読み込み直す・中止) か、拡張が自分で取り消した要求。
+//              途中までの中身を一覧と比べても、食い違いとは言えない。
+//   "report" = 食い違いとして知らせる。届ききった場合のほか、サーバーの側が途中で切った場合と、終わり方が分からない場合も入れる
+//              (すり替えた画面を、わざと途中で切って送られると、拡張の無いブラウザでは、切れた画面の script が動く。Firefox で動かして見つけた)。
+// end は { kind: "completed" | "error" | "timeout", error }。Firefox は、利用者がやめた読み込みを NS_BINDING_ABORTED と知らせる。
+export function afterWithheld(end, cancelledByUs) {
+  if (cancelledByUs) return "ignore";
+  if (end.kind === "error" && end.error === "NS_BINDING_ABORTED") return "ignore";
+  return "report"; // 守り:サーバーが途中で切った中身も食い違いにする
+}
+
+// failedFinding は、見回りで、比べるものを取れなかったときの食い違いを作る (取れなかったことを、合っていたに数えないため)。
+export function failedFinding(kind, path) {
+  return { kind, path, sha256: "", list_version: 0 };
+}
+
+function finding(kind, path, sha256, lists) {
+  return { kind, path, sha256, list_version: lists.programs?.version ?? 0 };
+}
+
+// inspect は、応答 1 つを比べる。合えば null、合わなければ食い違い { kind, path, sha256, list_version } を返す。
+export async function inspect(lists, type, url, body) {
+  const kind = kindOf(type, url);
+  if (kind === null) return null;
+  const u = new URL(url);
+  // 問い合わせの文字列が付いた道は、一覧に無いものとして扱う (同じファイルに、別の中身を返させないため)。
+  const path = u.pathname + u.search;
+  const hash = await sha256Hex(body);
+  if (kind === "program") {
+    if (!lists.programs) return finding("list_invalid", path, hash, lists); // 守り:一覧が無ければ止める側に倒す
+    const result = checkProgram(lists.programs, path, hash);
+    return result ? finding(result, path, hash, lists) : null;
+  }
+  if (!lists.pubkeys) return finding("list_invalid", path, hash, lists); // 守り:公開鍵の一覧が無ければ止める側に倒す
+  let key;
+  try {
+    key = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
+  } catch {
+    return finding("pubkey", path, hash, lists);
+  }
+  return checkPubKey(lists.pubkeys, key?.key_id, "shipping", key?.public_key) ? finding("pubkey", path, hash, lists) : null;
+}
+
+// newReport は、受け口へ送る知らせを作る。載せるのは、食い違ったファイルの名前・ハッシュ・一覧の版・時刻と、
+// 重なりを除くための番号だけである。注文の中身と、見た画面の履歴は載せない。
+export function newReport(shop, found, now) {
+  const id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  // 道が長すぎるか、受け口が受けない文字を含むときは、道を載せない (知らせそのものを落とさないため)。
+  const path = /^\/[\x21-\x7e]{0,300}$/.test(found.path) ? found.path : "";
+  return { id, shop, kind: found.kind, path, sha256: found.sha256, list_version: found.list_version, at: new Date(now).toISOString() };
+}

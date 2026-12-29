@@ -1,0 +1,10 @@
+{
+  "manifest_version": 2,
+  "name": "kagiyaku 見守りの見本 (検討中の設計)",
+  "version": "0.1.0",
+  "description": "登録簿に載った店の画面と公開鍵を、署名の付いた一覧と比べる見本。検討中の設計で、専門家の点検を受けていない。手元で一時的に読み込むためのもので、配らない。",
+  "browser_specific_settings": { "gecko": { "id": "watch-sample@kagiyaku.example", "strict_min_version": "130.0" } },
+  "permissions": ["webRequest", "webRequestBlocking", "storage", "http://127.0.0.1/*", "http://localhost/*"],
+  "background": { "page": "background.html" },
+  "options_ui": { "page": "consent.html", "open_in_tab": true }
+}

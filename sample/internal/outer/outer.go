@@ -27,6 +27,7 @@ import (
 
 	"kagiyaku.example/sample/internal/envelope"
 	"kagiyaku.example/sample/internal/inputcheck"
+	"kagiyaku.example/sample/internal/watchlist"
 )
 
 const (
@@ -118,6 +119,10 @@ func New(dataDir, webDir, innerToken string, now func() time.Time) (*Server, err
 func (s *Server) orderPath(id string) string  { return filepath.Join(s.dataDir, "orders", id+".json") }
 func (s *Server) issuedPath(id string) string { return filepath.Join(s.dataDir, "issued", id) }
 func (s *Server) pubKeyPath() string          { return filepath.Join(s.dataDir, "pubkey.json") }
+
+// 見守りの一覧の置き場。プログラムの一覧は、人が署名したものを、画面を更新するときにここへ置く。
+// 公開鍵の一覧は、内側が署名して届ける。外向きのサーバーは、どちらの署名の鍵も持たず、中身も確かめない (配るだけ)。
+func (s *Server) watchPath(name string) string { return filepath.Join(s.dataDir, "watch", name) }
 
 // writeFileAtomic は、別の名前で書き終えてから名前を付け替える。
 // 記憶装置に書き切ってから戻るので、成功を返した後に電源が落ちても、空のファイルは残らない見込みである。
@@ -542,6 +547,48 @@ func (s *Server) serveFile(name, contentType string) http.HandlerFunc {
 	}
 }
 
+// handlePutWatchPubKeys は、内側が署名した公開鍵の一覧を預かる。
+func (s *Server) handlePutWatchPubKeys(w http.ResponseWriter, r *http.Request) {
+	var bundle watchlist.PubKeyBundle
+	if err := decodeBody(w, r, &bundle); err != nil {
+		writeError(w, err)
+		return
+	}
+	raw, _ := json.Marshal(bundle)
+	s.mu.Lock()
+	err := os.MkdirAll(s.watchPath(""), 0o700)
+	if err == nil {
+		err = writeFileAtomic(s.watchPath("pubkeys.json"), raw)
+	}
+	s.mu.Unlock()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// serveWatchList は、見守りの一覧を配る。無ければ 404 を返す (見守る側は、一覧が無いことを食い違いとして扱う)。
+func (s *Server) serveWatchList(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		s.mu.Lock()
+		raw, err := os.ReadFile(s.watchPath(name))
+		s.mu.Unlock()
+		if errors.Is(err, os.ErrNotExist) {
+			writeError(w, errNotFound)
+			return
+		}
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(raw)
+	}
+}
+
 // vendorHandler は、HPKE の部品のファイルだけを出す。フォルダの一覧は出さない。
 func (s *Server) vendorHandler() http.Handler {
 	root := filepath.Join(s.webDir, "node_modules", "@hpke")
@@ -552,6 +599,8 @@ func (s *Server) vendorHandler() http.Handler {
 			return
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		// 画面のファイルと同じく、手元に残させない (見守りの拡張は、手元に残った CSS が使われるのを見られない)。
+		w.Header().Set("Cache-Control", "no-store")
 		files.ServeHTTP(w, r)
 	})
 }
@@ -569,6 +618,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /inner/unreadable", s.requireInner(s.handleUnreadable))
 	mux.HandleFunc("POST /inner/ack", s.requireInner(s.handleAck))
 	mux.HandleFunc("POST /inner/status", s.requireInner(s.handleStatus))
+	mux.HandleFunc("PUT /inner/watch/pubkeys", s.requireInner(s.handlePutWatchPubKeys))
+
+	mux.HandleFunc("GET /watch/programs.json", s.serveWatchList("programs.json"))
+	mux.HandleFunc("GET /watch/pubkeys.json", s.serveWatchList("pubkeys.json"))
 
 	mux.HandleFunc("GET /{$}", s.serveFile("index.html", "text/html; charset=utf-8"))
 	mux.HandleFunc("GET /app.js", s.serveFile("app.js", "text/javascript; charset=utf-8"))
