@@ -23,7 +23,7 @@ The idea is "the chōkai (neighbourhood association) watch". The devices of one 
 |---|---|---|
 | 1 | Hold the discussion and decide the direction | Done (2026-12-29. `docs/en/ADR-025-watch-by-users-what-it-protects.md` and `docs/en/ADR-026-watch-mechanism.md`) |
 | 2 | Write the design into the design skeleton | The first version is written (`docs/en/design-skeleton.md` §10) |
-| 3 | Decide the finishing line of Phase 2. Confirm the unconfirmed places (not using a majority vote; the line of the scope; the proposals for details) one item at a time | To come |
+| 3 | Decide the finishing line of Phase 2. Confirm the unconfirmed places one item at a time | In progress. Not using a majority vote, and postponing P2P, are decided (2026-12-29). The finishing line and the proposals for details are to come |
 | 4 | Inspect the design (through the attacker's eyes; inconsistencies between documents) | To come |
 | 5 | Decide whether to build a sample, and its scope | To come (undecided) |
 | 6 | (If we build one) write the sample, run it and verify | Not determined |
@@ -42,10 +42,10 @@ Main points of the Phase 2 design:
 
 What the reference does not decide: who builds and distributes the common browser extension; who administers the shop registry; who runs the report intakes. Only the conditions are written.
 
-## Postponed and excluded (a proposal; not confirmed with the owner as an item of its own)
+## Postponed and excluded
 
-- Postponed: a form in which users' devices compare what they saw directly with each other (P2P); a form in which shops patrol each other.
-- Excluded: mechanisms that judge by voting or reputation; a watch over the whole Web.
+- Decided (2026-12-29): no majority vote is used. A form in which users' devices compare what they saw directly with each other (P2P) is postponed.
+- Proposal (not confirmed with the owner as an item of its own): a form in which shops patrol each other is postponed. Mechanisms that judge by voting or reputation, and a watch over the whole Web, are excluded.
 
 ## Other candidates for Phase 2
 

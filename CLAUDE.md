@@ -44,6 +44,7 @@
 - 進み具合と未決事項 = `PROGRESS.md`
 - 見本のコード = `sample/` (説明は `sample/README.md`)
 - 見本を動かして見た確認の結果 = `docs/research/verification/`・思いつきのメモ = `docs/research/ideas/` (決定ではない)
+- 英語版 = `README.en.md`・`ROADMAP.en.md`・`docs/en/` (訳。日本語が元。日本語の側を直したら、同じ commit で直すか、ずれていることを `docs/en/README.md` に書く)
 - 仕様 = `docs/spec/`・判断の履歴 = `docs/decisions/`・調査 = `docs/research/` (運用の文書 `docs/runbook/` と、旧資料 `docs/archive/` は、まだ無い)
 
 ## セッションの終わりに

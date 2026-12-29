@@ -57,7 +57,8 @@ This upper limit does not hold in the case where the shop's device is recognised
 
 ## Places not confirmed
 
-The following points are the drafter's proposals. The owner gave an OK to the form that presupposes them (ADR-026), but has not confirmed them as items of their own.
+**Confirmed on 2026-12-29 (the owner): no majority vote is used. A form in which users' devices compare directly with each other (P2P) is postponed.** The first point below, and the P2P part of the second, are decisions.
+The rest of the second point (postponing patrols between shops; not including voting and reputation mechanisms or a watch over the whole Web) and the third point remain the drafter's proposals.
 
 - **No majority vote.** The material at the start of the discussion was a concept in which many devices bring their results together and judge by majority vote.
   The drafter put forward the form "compare against the signed manifest, and if there is one mismatch, start a re-check".

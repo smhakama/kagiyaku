@@ -338,7 +338,7 @@ Places marked "(proposal)" are proposals by the drafter and have not received th
   The town is one shop, and the residents are the devices of that shop's users (customers). Only people who consent become watchers.
 - What is protected against is **the names, addresses and contacts of people who use the page from now on being stolen before they are sealed**.
   What is already held is protected by the seal (§1 to §9). The watch aims to shorten the "time that cannot be protected" from the swap until it is noticed and stopped.
-- No majority vote is taken. What arrived is compared with the signed manifest, and if there is one mismatch, a re-check begins (proposal. "What is not verified" in ADR-025).
+- No majority vote is taken. What arrived is compared with the signed manifest, and if there is one mismatch, a re-check begins (the owner, 2026-12-29. ADR-025). A form in which users' devices compare directly with each other (P2P) is postponed.
 
 | | In what case | What is protected, and what is lost |
 |---|---|---|
