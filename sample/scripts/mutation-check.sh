@@ -109,11 +109,12 @@ MUTATIONS=(
   "終わらなかった見回りを合った回に数えない|internal/watchdesk/watchdesk.go|if|"
   "終わらない見回りがつづいたら止める|internal/watchdesk/watchdesk.go|if|"
   '知らせが来つづけても係に回す|internal/watchdesk/watchdesk.go|sed|s/ || d.state.PendingTotal >= 3\*d.cfg.CleanNeeded {/ {/'
-  '再開で札を消せなければ止め直す|internal/watchdesk/watchdesk.go|sed|s/^\t\td.state.FrontHalted = false$/\t\t_ = 0/'
+  "再開で札を消せなければ止め直す|internal/watchdesk/watchdesk.go|del|"
+  "届かなくなったら、届いている扱いにしない|internal/watchdesk/watchdesk.go|del|"
   '受け口は決めた件数ずつ返す|internal/receiver/receiver.go|sed|s/end := min(len(s.reports), max(after, 0)+pageSize)/end := len(s.reports)/'
   "机の合言葉|internal/watchdesk/watchdesk.go|if|"
   "札があれば封を取りに行かない|cmd/inner/watch.go|if|"
-  "受け口は 2 つ以上|cmd/watchsign/main.go|if|"
+  "受け口は別々のものを 2 つ以上|cmd/watchsign/main.go|if|"
   "画面の検査の受け口は 2 つ以上|internal/watchlist/watchlist.go|if|"
   "受け口の宛先の形|internal/watchlist/watchlist.go|if|"
   "形の違う設定を配らない|internal/outer/outer.go|if|"
@@ -121,6 +122,9 @@ MUTATIONS=(
   '設定を一覧に載せる|cmd/watchsign/main.go|sed|s#files\[watchlist.PageConfigPath\] = watchlist.HashHex(module)#_ = module#'
   '新しい画面のファイルを一覧に載せる|internal/watchlist/watchlist.go|sed|s#"/watch.mjs": "watch.mjs", "/watch-verify.mjs": "watch-verify.mjs",#"/watch.mjs": "watch.mjs",#'
   "受け口は 2 つ以上|cmd/watchdesk/main.go|if|"
+  "机の受け口は別々のもの|cmd/watchdesk/main.go|if|"
+  "止めている間は、手前の入口を止め直す|internal/watchdesk/watchdesk.go|if|"
+  "鍵を捨てる調べでも一覧を先に届ける|cmd/inner/main.go|sed|s/if err := publishWatch(ctx, ring, outerClient()); err != nil { \/\/ 守り:鍵を捨てる/if err := error(nil); err != nil { \/\/ 守り:鍵を捨てる/"
   "form の送信を止める|internal/outer/outer.go|sed|s# form-action 'none';##"
 )
 

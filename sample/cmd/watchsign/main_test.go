@@ -92,6 +92,12 @@ func TestEndorseAndRegistry(t *testing.T) {
 	if err := run([]string{"registry", "-key", keyPath, "-shop", shop, "-receivers", "http://127.0.0.1:1", "-out", regPath}); err == nil {
 		t.Fatal("受け口が 1 つの登録簿を作った")
 	}
+	if err := run([]string{"registry", "-key", keyPath, "-shop", shop, "-receivers", "http://127.0.0.1:1,http://127.0.0.1:1", "-out", regPath}); err == nil {
+		t.Fatal("同じ受け口を 2 回書いた登録簿を、断らなかった")
+	}
+	if err := run([]string{"registry", "-key", keyPath, "-shop", shop, "-receivers", "http://127.0.0.1:1,", "-out", regPath}); err == nil {
+		t.Fatal("空の受け口を、1 つと数えた")
+	}
 	if err := run([]string{"registry", "-key", keyPath, "-shop", shop, "-receivers", "http://127.0.0.1:1,http://127.0.0.1:2", "-out", regPath}); err != nil {
 		t.Fatal(err)
 	}

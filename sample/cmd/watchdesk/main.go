@@ -48,10 +48,15 @@ func receivers(urls, tokens string) ([]watchdesk.Receiver, error) {
 		return nil, errors.New("知らせの受け口は 2 つ以上にし、合言葉を同じ数だけ渡す")
 	}
 	var out []watchdesk.Receiver
+	seen := map[string]bool{}
 	for i := range u {
 		if u[i] == "" || t[i] == "" {
 			return nil, errors.New("受け口の宛先か合言葉が空")
 		}
+		if seen[u[i]] { // 守り:机の受け口は別々のもの
+			return nil, errors.New("知らせの受け口は、別々のものを 2 つ以上にする")
+		}
+		seen[u[i]] = true
 		out = append(out, watchdesk.Receiver{URL: u[i], Token: t[i]})
 	}
 	return out, nil

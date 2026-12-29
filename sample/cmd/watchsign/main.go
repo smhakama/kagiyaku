@@ -167,8 +167,15 @@ func run(args []string) error {
 			return errors.New(usage)
 		}
 		list := strings.Split(*receivers, ",")
-		if len(list) < 2 { // 守り:受け口は 2 つ以上
-			return errors.New("知らせの受け口は、2 つ以上にする")
+		distinct := map[string]bool{}
+		for _, receiver := range list {
+			if receiver == "" {
+				return errors.New("知らせの受け口の宛先が空")
+			}
+			distinct[receiver] = true
+		}
+		if len(distinct) < 2 || len(distinct) != len(list) { // 守り:受け口は別々のものを 2 つ以上
+			return errors.New("知らせの受け口は、別々のものを 2 つ以上にする")
 		}
 		return writeJSON(*out, Registry{Shops: map[string]RegistryShop{*shop: {RootPublicKey: rootPub, Receivers: list}}})
 	default:
