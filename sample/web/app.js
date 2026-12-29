@@ -5,6 +5,10 @@
 // 盗むプログラムにすり替えられる。この弱みは見本でも残る (docs/spec/design-skeleton.md §7 の 1)。
 // spec: docs/spec/design-skeleton.md §5.1
 import { PURPOSE_SHIPPING, sealEnvelope } from "/seal.mjs";
+import { createWatch } from "/watch.mjs";
+// 検査の設定。見守りを入れていない置き場 (第 1 段・第 2 段の見本) では、外向きのサーバーが「設定なし」(null) を配る。
+// 読み込めないときは、このプログラムごと動かない (注文のボタンは押せないまま)。
+import watchConfig from "/watch-config.mjs";
 
 const form = document.getElementById("order-form");
 const message = document.getElementById("message");
@@ -31,9 +35,33 @@ function findBadField(fields) {
   return null;
 }
 
+// 画面に入れる検査 (見守り)。設定が「なし」の置き場では、検査なしで動く。
+// spec: docs/spec/design-skeleton.md §10.2
+const watch = watchConfig ? createWatch({ origin: location.origin, config: watchConfig, fetchFn: (...args) => fetch(...args) }) : null;
+// 検査が通らなかったら真にする。真の間は、注文させない (ページを読み込み直すと、検査をやり直す)。
+let watchStopped = false;
+
+class WatchStop extends Error {}
+
+function watchStopText(what, checked) {
+  if (checked.reason === "unsupported") {
+    return `このブラウザでは、${what}を店の一覧と比べられません。注文は受け付けていません。`;
+  }
+  if (checked.reason === "unable") {
+    const told = checked.reported > 0 ? "店の知らせの受け口に、知らせを送ろうとしました。" : "";
+    return `${what}を、店の一覧と比べ終えられませんでした。注文は受け付けていません。${told}ページを読み込み直しても同じときは、この画面を使わないでください。`;
+  }
+  return `${what}が、店の一覧と合いません。注文は送っていません。この画面を使わないでください。店の知らせの受け口に、知らせを送ろうとしました (届いたかどうかは、この画面からは分かりません)。`;
+}
+
 // progress.sending は、注文そのものを送り始めたら真にする。失敗したときに、送る前か後かを画面で言い分けるために使う。
 async function placeOrder(fields, progress) {
   const key = await requestJson("/api/pubkey");
+  if (watch) {
+    // 封に使う前に、この公開鍵を、店の公開鍵の一覧と比べる。合わなければ、封をしない。
+    const checked = await watch.checkKey(key);
+    if (!checked.ok) throw new WatchStop(watchStopText("封に使う公開鍵", checked));
+  }
   const issued = await requestJson("/api/order-id", { method: "POST" });
   const orderId = issued.order_id;
   const envelope = await sealEnvelope({
@@ -72,8 +100,13 @@ async function placeOrder(fields, progress) {
 let earlierUnknown = false;
 const EARLIER_NOTE = "前に送った注文は、受け付けられている場合があります。";
 
+// 画面の用意 (検査を含む) が済んだら真にする。済む前と、検査が通らなかった後は、送信を受けない。
+// ボタンを押せなくしてあっても、ブラウザが、読み込み直しの後に、前の「押せる」状態を戻すことがあるため、ここでも見る。
+let ready = false;
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (!ready || watchStopped) return;
   const fields = Object.fromEntries(new FormData(form).entries());
   const badField = findBadField(fields);
   if (badField) {
@@ -90,6 +123,11 @@ form.addEventListener("submit", async (event) => {
     earlierUnknown = false;
     message.textContent = `注文を受け付けました。注文の番号: ${orderId}`;
   } catch (error) {
+    if (error instanceof WatchStop) {
+      watchStopped = true;
+      message.textContent = `${error.message}${earlierUnknown ? EARLIER_NOTE : ""}`;
+      return;
+    }
     // 公開鍵や注文の番号を取る所・封をする所で失敗したときは、注文をまだ送っていない。
     if (progress.sending) {
       earlierUnknown = true;
@@ -100,12 +138,25 @@ form.addEventListener("submit", async (event) => {
       message.textContent = `注文は送っていません。入力は残してあります。もう一度お試しください。(${error.message})`;
     }
   } finally {
-    submitButton.disabled = false;
+    submitButton.disabled = watchStopped;
   }
 });
 
 // ボタンは、初めは押せない。このプログラムが読み込めて、封をする用意ができてから押せるようにする。
 // (読み込めないまま押されると、封をしていない届け先がそのままサーバーへ送られるため。)
 // 画面に初めから出ている「準備ができるまで注文できません」の知らせも、ここで消す。
-submitButton.disabled = false;
-message.textContent = "";
+// 検査があるときは、プログラムを店の一覧と比べ終えてから、押せるようにする。
+if (watch) {
+  document.getElementById("watch-note").hidden = false;
+  message.textContent = "画面のプログラムを、店の一覧と比べています。";
+  const checked = await watch.checkPrograms();
+  if (!checked.ok) {
+    watchStopped = true;
+    message.textContent = watchStopText("画面のプログラム", checked);
+  }
+}
+if (!watchStopped) {
+  ready = true;
+  submitButton.disabled = false;
+  message.textContent = "";
+}

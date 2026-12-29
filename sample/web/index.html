@@ -27,8 +27,9 @@
     <label>数量 <input name="qty" type="number" min="1" max="99" value="1" required></label>
     <label>金額 (円) <input name="amount" type="number" min="1" value="1200" required></label>
   </fieldset>
-  <button type="submit" id="submit-button" disabled>注文する</button>
+  <button type="submit" id="submit-button" autocomplete="off" disabled>注文する</button>
 </form>
+<p id="watch-note" class="notice" hidden>この画面は、プログラムと公開鍵を、店の署名つきの一覧と比べています。食い違いを見つけたときと、店の一覧を確かめられないときは、店の名前・ファイルの名前・ハッシュ・一覧の版・時刻を、店の知らせの受け口に送ります (注文の中身は送りません)。検討中の設計で、点検を受けていません。</p>
 <p id="message" role="status">画面の準備ができるまで、注文できません。しばらく待ってもボタンが押せないときは、ページを読み込み直してください。</p>
 </main>
 </body>

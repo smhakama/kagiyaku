@@ -45,7 +45,7 @@ func TestProgramsListVerifiesWithRootKey(t *testing.T) {
 	if err := os.MkdirAll(web, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"index.html", "app.js", "seal.mjs", "style.css"} {
+	for _, name := range []string{"index.html", "app.js", "seal.mjs", "style.css", "watch.mjs", "watch-verify.mjs"} {
 		if err := os.WriteFile(filepath.Join(web, name), []byte(name), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -122,5 +122,53 @@ func TestRefusesBadArgs(t *testing.T) {
 	}
 	if _, err := os.Stat(out); err == nil {
 		t.Fatal("断ったのに、ファイルを出した")
+	}
+}
+
+func TestPageConfigIsListedInProgramsAsServedModule(t *testing.T) {
+	dir, keyPath, pub := setup(t)
+	web := filepath.Join(dir, "web")
+	if err := os.MkdirAll(web, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"index.html", "app.js", "seal.mjs", "style.css", "watch.mjs", "watch-verify.mjs"} {
+		if err := os.WriteFile(filepath.Join(web, name), []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	configPath := filepath.Join(dir, "page-config.json")
+	if err := run([]string{"page-config", "-key", keyPath, "-receivers", "http://127.0.0.1:1", "-out", configPath}); err == nil {
+		t.Fatal("受け口が 1 つの設定を作れた")
+	}
+	if err := run([]string{"page-config", "-key", keyPath, "-receivers", "http://127.0.0.1:1,http://a b", "-out", configPath}); err == nil {
+		t.Fatal("形の違う受け口の宛先で、設定を作れた")
+	}
+	if err := run([]string{"page-config", "-key", keyPath, "-receivers", "http://127.0.0.1:1,http://127.0.0.1:2", "-out", configPath}); err != nil {
+		t.Fatal(err)
+	}
+	var config watchlist.PageConfig
+	readJSON(t, configPath, &config)
+	if config.RootPublicKey != base64.StdEncoding.EncodeToString(pub) || len(config.Receivers) != 2 {
+		t.Fatalf("設定が期待と違う: %+v", config)
+	}
+	out := filepath.Join(dir, "programs.json")
+	if err := run([]string{"programs", "-key", keyPath, "-web", web, "-shop", shop, "-days", "30", "-out", out, "-page-config", configPath}); err != nil {
+		t.Fatal(err)
+	}
+	var signed watchlist.Signed
+	readJSON(t, out, &signed)
+	list, err := watchlist.VerifyPrograms(signed, pub, shop, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	module, err := watchlist.PageConfigModule(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list.Files[watchlist.PageConfigPath] != watchlist.HashHex(module) {
+		t.Fatal("一覧に、設定 (配る形) のハッシュが載っていない")
+	}
+	if err := run([]string{"programs", "-key", keyPath, "-web", web, "-shop", shop, "-days", "30", "-out", out, "-page-config", filepath.Join(dir, "none.json")}); err == nil {
+		t.Fatal("設定のファイルが無いのに、一覧を作れた")
 	}
 }

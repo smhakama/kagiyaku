@@ -4,7 +4,7 @@
 
 - Date: 2026-12-29
 - State: decided (the owner). The drafter put forward the proposals and the owner approved them together (they were not compared and chosen one item at a time)
-- Status of this document: a design under consideration. It has not been reviewed by a human expert. **When this was written there was no sample. On 2026-12-29 a sample for the first half of the chain was written (`sample/README.md`, section "第 3 段", Japanese; it has only been run on one version of Firefox)**
+- Status of this document: a design under consideration. It has not been reviewed by a human expert. **When this was written there was no sample. On 2026-12-29 a sample for the chain and for the in-page check was written (`sample/README.md`, section "第 3 段", Japanese; it has only been run on one version of Firefox)**
 
 The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted to fit condition 1 of Version 2 ([ADR-027](ADR-027-phase2-version2-definition.md)).
 
@@ -19,6 +19,10 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
 6. At an update, the new manifest is distributed first, and for a while both the new and the old are treated as correct.
 7. People who used the page during the swap are informed. The range is taken to be from the time of the last patrol that "matched" to the time of the stop.
 8. The in-page check also checks against the program manifest and the public-key manifest, and on a mismatch it tells the person and sends a report to the intakes.
+   **(Added on 2026-12-29. Three points that the side writing the sample proposed and the user approved.)** For programs, it fetches the files in the manifest again and compares them (a page cannot read what actually arrived and is running).
+   When the check cannot be completed (the manifest cannot be fetched, or the signature cannot be verified), it does not let the person order.
+   The in-page check runs on everyone's device, so the consent in item 5 is not asked for. The page shows what it compares and what it sends.
+   (The form in the sample; not confirmed with the user one by one: for the public key, it compares the value actually used for sealing. What it sends is the same as in item 4. Which failures are reported and which are not is under "仮の選び" in `sample/README.md`, Japanese.)
 9. The following are also counted as reports of an abnormality: a report that arrived at only one of the intakes; an envelope that arrived at the inner side and cannot be opened; the inner signature that should be used once a month being used twice.
 10. The form of redundancy: the intakes are kept separate from each other in location, credentials and operator. The browser extension sends the same report to all the intakes, and if it cannot send, it keeps the report locally and sends it again later.
     Reports carry a number, and duplicates are removed on the inner side. The shop's device sends a test report to each intake regularly. The intakes do not judge the contents; they only limit the volume.
@@ -35,6 +39,7 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
 | Number of report intakes | Two or more (item 5 of ADR-026) |
 | How many patrol devices, and how many means of stopping accepting orders, to have | The shop decides. With only one, the watch stops if that one is blocked |
 | After how many unfinished patrols in a row accepting orders is stopped, and after how many seconds one patrol is cut off (item 11) | The shop decides (the sample uses 3 times and 15 seconds) |
+| Whether to let the person order when the in-page check cannot be completed (item 8) | The shop decides (the sample does not let them order) |
 
 ## What the reference does not decide (counted as accepted weaknesses)
 
@@ -48,6 +53,10 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
 - While "both the new and the old are accepted" in item 6, an attack that serves the old version is not noticed, even if the old program has a weakness.
 - The notice in item 7 may not reach people who only opened the page, because they leave no order.
 - The report from the in-page check in item 8 is not sent if the whole page is swapped, because its destination arrives together with the page (ADR-026).
+- The program check in item 8 compares what was fetched again. If the server returns the correct file only to the second fetch, the check misses the swap.
+  What it can notice is a mistake in the shop's own update and a partial rewrite that leaves the check untouched. It is not counted as a protection against swapping (the sample showed that it misses).
+- With "do not let the person order when the check cannot be completed" in item 8, orders can be stopped merely by not serving the manifest. In a browser that cannot verify the signature, ordering is not possible.
+- The report in item 8 is sent from the customer's device to the intakes without asking for consent. The intakes can see the network address of the device that sent it.
 - The wording and presentation of the consent in item 5 are not decided. The sample showed a minimal form (2026-12-29. `sample/extension/consent.html`).
 - Because of item 11, accepting orders stops when the shop's page is merely slow, even without a swap (when the state in which the shop's device cannot open the page continues a set number of times). The user accepted this (2026-12-29).
 - Whether the manifest's version has gone back is not checked. If an old manifest that is still within its term is served again, it is not noticed (user, 2026-12-29: not included in the sample either).

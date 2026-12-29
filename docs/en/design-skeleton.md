@@ -11,7 +11,7 @@ English translation of [design-skeleton.md](../spec/design-skeleton.md), transla
   **Everything else (signatures, match values, the billing envelope, the long-term archive, the double seal, subscriptions, the review staff, the key-keeper program, the restriction on what may be opened, mail, payment) is a design on paper only.**
 - **The part added on 2026-12-29 (§10 Watch) belongs to Phase 2.** It is not included in Version 1 (tag `v1.0.0`).
   The owner approved the direction one item at a time, and for the details, the owner approved the drafter's proposals together ([ADR-025](ADR-025-watch-by-users-what-it-protects.md), [ADR-026](ADR-026-watch-mechanism.md)).
-  There is a sample only for the first half of the chain (`sample/README.md`, section "第 3 段", Japanese). The rest is on paper only. Within §1 to §9, the places changed to match §10 are: the head of §1, items 1 and 31–39 of §7, item 2 of §8, and §9.
+  There is a sample for the chain and for the in-page check (`sample/README.md`, section "第 3 段", Japanese). The rest is on paper only. Within §1 to §9, the places changed to match §10 are: the head of §1, items 1 and 31–39 of §7, item 2 of §8, and §9.
 - This document gathers what was decided in the ADRs into one flow. The reasons and the history are in each ADR (§9).
   Not every detail is included (for example: the permissions of the key given to the payment company are in ADR-008, and the addressee of receipts is in ADR-009).
 - Detailed proposals for the mechanisms, and their weak points = [inner-defense.md](../research/inner-defense.md),
@@ -20,7 +20,7 @@ English translation of [design-skeleton.md](../spec/design-skeleton.md), transla
 ## 1. Scope of protection
 
 The axis of the thinking: rather than fully preventing intrusion, the aim is to reduce the amount that can be taken at one time, to make it so that data cannot be taken without staying inside, and to notice early
-([ADR-014](../decisions/ADR-014-claim-less-loot-notice-early.md)). Version 1 has no mechanism for noticing a swap of the page or of the public keys. In Phase 2, a design was written in §10 (under consideration. There is a sample only for the first half of the chain, and it has only been run on one version of Firefox.
+([ADR-014](../decisions/ADR-014-claim-less-loot-notice-early.md)). Version 1 has no mechanism for noticing a swap of the page or of the public keys. In Phase 2, a design was written in §10 (under consideration. There is a sample for the chain and for the in-page check, and it has only been run on one version of Firefox.
 Among the parts it depends on, who holds the common browser extension and the shop registry is not decided). "Noticing early" is not something that has been achieved.
 
 | What happens | What is aimed for |
@@ -182,7 +182,7 @@ A shop that uses this design should check with an expert itself and, if there is
 ## 7. What is not protected, and accepted weaknesses
 
 1. **A swap of the page's program.** If the outward-facing server stays taken over, the values are stolen before they are sealed. A swap of the public keys is the same.
-   In Phase 2, a design for noticing and stopping accepting orders was written in §10. There is a sample only for the first half of the chain. The data of people who used the page before it is noticed cannot be protected by that design either (31–39).
+   In Phase 2, a design for noticing and stopping accepting orders was written in §10. There is a sample for the chain and for the in-page check. The data of people who used the page before it is noticed cannot be protected by that design either (31–39).
    A replacement of the shipping address can only be noticed through the report from the inner side. For unsigned orders, rewriting of the database or of the traffic cannot be stopped either.
    In an order by a person who does not register as a member, the envelope of the email address also passes through the outward-facing server together with the same order. Someone who can remake the shipping-address envelope
    is expected to be able to remake the address envelope too. In that case the report reaches the attacker, and the person cannot notice (whether the order number or a signature is applied to the contact envelope is not decided).
@@ -293,13 +293,15 @@ Items 31–38 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026).
     Whether the manifest's version has gone back is not checked. If an old manifest that is still within its term is served again, it is not noticed (user, 2026-12-29: not included).
     The absence of patrols is not itself treated as an abnormality. The page that the front returns while stopped is not in the manifest, so the extension treats it as a mismatch.
     While both the new and the old manifests are accepted, an attack that serves the old version is not noticed. People who only opened the page during the swap may not receive the notice.
+    The program check of the in-page check misses a swap when the correct file is returned only to the second fetch (seen in the sample). What it can notice is a mistake in the shop's own update and a partial rewrite that leaves the check untouched.
+    In a shop that does not let people order when the check cannot be completed, orders can be stopped merely by not serving the manifest. The report from the in-page check is sent without asking for consent (ADR-028 item 8).
     Whether the watch deters attacks before they happen has not been backed up by research.
     How reliably the browser extension can read the program that arrived, and whether it can be used on smartphones, are not verified.
 
 ## 8. Provisional decisions and remaining points
 
 1. **Points left as provisional decisions.** That the retention duty does not extend to the shipping address has not been verified. It is left as a provisional decision, and opinions received after publication will be considered (the owner, 2026-12-26, ADR-012).
-2. **A mechanism for noticing a swap of the page and the public keys.** It was not put into Version 1 ([ADR-019](../decisions/ADR-019-phase1-version1-definition.md)). The direction was decided in Phase 2 and written in §10 (ADR-025, ADR-026). There is a sample only for the first half of the chain, and undecided places remain (§7 items 38 and 39).
+2. **A mechanism for noticing a swap of the page and the public keys.** It was not put into Version 1 ([ADR-019](../decisions/ADR-019-phase1-version1-definition.md)). The direction was decided in Phase 2 and written in §10 (ADR-025, ADR-026). There is a sample for the chain and for the in-page check, and undecided places remain (§7 items 38 and 39).
 3. **A mechanism for the person to see the opening record of their own orders.** Not made in Version 1 (ADR-020).
 4. **Points placed out of scope** (ADR-023): the form of a membership site (it is only stated that it becomes the EC form minus shipping and order records), and how to choose the cryptographic components used in a real system.
 5. **Points not verified** (ADR-023): the legal treatment when encrypted data leaks (whether a report is required);
@@ -341,7 +343,7 @@ Items 31–38 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026).
 
 ## 10. Watch (Phase 2. Under consideration. Not included in Version 1)
 
-**This is a design under consideration. There is a sample only for the first half of the chain (`sample/README.md`, section "第 3 段", Japanese), and it has only been run on one version of Firefox, by automated operation. The rest is on paper only.** The decisions are [ADR-025](ADR-025-watch-by-users-what-it-protects.md) and [ADR-026](ADR-026-watch-mechanism.md).
+**This is a design under consideration. There is a sample for the chain and for the in-page check (`sample/README.md`, section "第 3 段", Japanese), and it has only been run on one version of Firefox, by automated operation. The rest is on paper only.** The decisions are [ADR-025](ADR-025-watch-by-users-what-it-protects.md) and [ADR-026](ADR-026-watch-mechanism.md).
 The details were decided in [ADR-028](ADR-028-watch-details-sorted.md) (the drafter put forward the proposals and the owner approved them together). Literature and sites consulted = [references-phase2.md](references-phase2.md)
 
 ### 10.1 The thinking, and what is protected
@@ -380,13 +382,15 @@ The inner signing key is not given to the opener. It is kept in a place under th
 What one shop can adopt by itself is: the manifest and signatures, the in-page check, the shop's devices, the intakes, and the flow for stopping accepting orders. The browser extension and the registry need a party outside the shop (§7 item 33).
 While the browser extension and the registry do not exist, what reaches the intakes is only the reports from the in-page check and the test reports from the shop's devices.
 The in-page check also, when it finds a mismatch, tells the person and sends a report to the intakes. Its destination arrives together with the page, so if the whole page is swapped, the report is not sent.
+The in-page check cannot read the program that arrived and is running. It fetches the files in the manifest again and compares them, so it misses a swap when the correct file is returned only to the second fetch (§7 item 39).
+For the public key used for sealing, it compares the very value that is used. Whether to let the person order when the check cannot be completed is for the shop to decide (ADR-028 item 8).
 
 ### 10.3 Flow
 
 Premise: the program of the page is the same for everyone. The parts that vary by person are separated from the program and fetched as data.
 
 1. The shop signs the manifest of the program each time it updates the page. The inner side signs the manifest of public keys each time it creates the monthly public keys.
-2. When a customer opens the page, the in-page check and the browser extension compare the program and the public keys that arrived with the manifest.
+2. When a customer opens the page, the browser extension compares the program and the public keys that arrived with the manifest. The in-page check compares the program fetched again, and the public key used for sealing, with the manifest.
    The browser extension learns the shop's public key for verifying signatures, and the destinations of the intakes, from the shop registry. It does not receive them from the shop's server.
 3. If there is a mismatch, the response has three tiers.
 
