@@ -2,15 +2,15 @@
 
 English translation of [design-skeleton.md](../spec/design-skeleton.md), translated on 2026-12-29 by the AI assistant that drafted the documents. The Japanese version is the source; if the two differ, the Japanese version is correct.
 
-- Status of this document: **a design under consideration.** It has not been reviewed by a human expert. The only prototypes are the samples of the flow of one order and of the flow of discarding shipping keys (`sample/`, [ADR-013](../decisions/ADR-013-sample-go-hpke.md), [ADR-015](../decisions/ADR-015-sample-key-lifecycle.md)). Performance has not been measured. Do not use this as it is in a production system.
+- Status of this document: **a design under consideration.** It has not been reviewed by a human expert. The only prototypes are the samples of the flow of one order, of the flow of discarding shipping keys, and of the watch chain and the in-page check (seen on one version of Firefox only) (`sample/`, [ADR-013](../decisions/ADR-013-sample-go-hpke.md), [ADR-015](../decisions/ADR-015-sample-key-lifecycle.md), [ADR-027](ADR-027-phase2-version2-definition.md)). Performance has not been measured. Do not use this as it is in a production system.
 - State: the owner approved it as a skeleton (2026-12-25, [ADR-011](../decisions/ADR-011-skeleton-approved.md)). The points in §8 are not included.
   **The parts added on 2026-12-27** (the restriction on what may be opened, the review staff, the key-keeper program, subscriptions, the double seal, how the billing envelope is made, and so on) came after that approval and
   are based on ADR-016 to 018, 020, 023 and 024. The drafter presented the proposals, and the owner approved them together.
 - **Only a part has been run and checked in the sample.** The sample contains: the round trip of the envelope for one order, the per-person limit on the number of openings and the opening record,
   the monthly keys split into order keys and shipping keys, the re-sealing at shipping, and the flow of discarding keys whose period has ended.
-  **Everything else (signatures, match values, the billing envelope, the long-term archive, the double seal, subscriptions, the review staff, the key-keeper program, the restriction on what may be opened, mail, payment) is a design on paper only.**
+  **Everything else in §1 to §9 (signatures, match values, the billing envelope, the long-term archive, the double seal, subscriptions, the review staff, the key-keeper program, the restriction on what may be opened, mail, payment) is a design on paper only.** The sample for §10 (Watch) is described in the next item.
 - **The part added on 2026-12-29 (§10 Watch) belongs to Phase 2.** It is not included in Version 1 (tag `v1.0.0`).
-  The owner approved the direction one item at a time, and for the details, the owner approved the drafter's proposals together ([ADR-025](ADR-025-watch-by-users-what-it-protects.md), [ADR-026](ADR-026-watch-mechanism.md)).
+  The owner approved the direction one item at a time, and for the details, the owner approved the drafter's proposals together ([ADR-025](ADR-025-watch-by-users-what-it-protects.md), [ADR-026](ADR-026-watch-mechanism.md), [ADR-028](ADR-028-watch-details-sorted.md)).
   There is a sample for the chain and for the in-page check (`sample/README.md`, section "第 3 段", Japanese). The rest is on paper only. Within §1 to §9, the places changed to match §10 are: the head of §1, items 1 and 31–39 of §7, item 2 of §8, and §9.
 - This document gathers what was decided in the ADRs into one flow. The reasons and the history are in each ADR (§9).
   Not every detail is included (for example: the permissions of the key given to the payment company are in ADR-008, and the addressee of receipts is in ADR-009).
@@ -267,7 +267,7 @@ A shop that uses this design should check with an expert itself and, if there is
     the shipping addresses of all continuing contracts come out at once even without the two colluding (ADR-023, ADR-024).
 30. **From the length of an envelope, the approximate number of characters in the contents is visible to the outward-facing server and to anyone who can see the envelope.** Padding to equalise lengths is not decided (it is not in the sample either).
 
-Items 31–38 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026).
+Items 31–39 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026, ADR-028).
 
 31. **The data of people who used the page before it is noticed cannot be protected.** The watch is a mechanism for noticing and stopping, not a mechanism for stopping the theft.
     A fake page is expected to be able to take, besides the name, address and contacts that were entered, the contents of A opened by the person's device and the card information entered in a fake input field.

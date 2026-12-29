@@ -15,8 +15,8 @@ The thinking, and what it protects = [ADR-025](ADR-025-watch-by-users-what-it-pr
    | | In-page check | Browser extension |
    |---|---|---|
    | Who uses it | All customers | Customers who volunteer to be watchers, and staff on the shop's inner side |
-   | What it can notice | Rewriting of only some files or public keys; mistakes in updates on the shop's side | A wholesale swap of the screen's program and the public keys |
-   | What it cannot notice | When the check itself is removed | When the key that signs the manifests, the browser extension itself, or the shop registry is taken |
+   | What it can notice | A swap of the public key alone; mistakes in updates on the shop's side; rewriting of only some files that leaves the check untouched | A wholesale swap of the screen's program and the public keys |
+   | What it cannot notice | When the check itself is removed; when the correct files are returned only to the re-fetch (added on 2026-12-29 after it was seen in the sample. ADR-028) | When the key that signs the manifests, the browser extension itself, or the shop registry is taken |
 
    We accept asking some of the customers to install a browser extension.
 2. **Make the browser extension a single one, common to many shops.** If each shop builds its own, customers would have to install as many as there are shops, and it would be hard to spread.
@@ -145,7 +145,7 @@ What is not verified:
 
 ## Accepted weaknesses
 
-Written in items 31–38 of §7 of the design skeleton. The main ones:
+Written in items 31–38 of §7 of the design skeleton (item 39 holds what ADR-028 and the sample showed). The main ones:
 
 - Because who holds the common browser extension and the shop registry is not decided, while they do not exist, the only means of noticing a wholesale swap is the patrol by the shop's device.
 - If only people who have not installed the browser extension are targeted, it goes into tier 3 and does not stop until staff judge.
