@@ -27,7 +27,8 @@ The thinking, and what it protects = [ADR-025](ADR-025-watch-by-users-what-it-pr
    | Program | For each file that makes up the screen: hash, version, date and time, expiry | When the screen is updated | A person. Signs after confirming the update | A place that is not normally connected |
    | Public keys | The public keys used for sealing (which month, which use, which key, expiry) | Every month | A program on the inner side. Signs when the key is created | The inner side. Cannot be touched from the outward-facing server |
 
-   The signing key on the inner side is itself signed with the person's key, saying "this key is approved until this expiry". Even if the inner-side key is taken, the program manifest is expected not to be forgeable, and the key is expected to be revocable with the person's key.
+   The signing key on the inner side is itself signed with the person's key, saying "this key is approved until this expiry". Even if the inner-side key is taken, the program manifest is expected not to be forgeable.
+   (Corrected after the review of 2026-12-29: this used to say the key "is expected to be revocable with the person's key". A means of revoking it is not decided. An old endorsement is accepted while it is within its term. Design skeleton §7 item 35)
    **The signing key on the inner side is not given to the opener.** It is kept in a place with the same conditions as the keys that open the seals (it cannot be extracted; every use leaves a record under an administration separate from the opener. [ADR-016](../decisions/ADR-016-aggregate-path-open-scope-key-holder.md)).
 4. **Set up a shop registry.** It is a list of the shops (domains) taking part in the watch and each shop's root public key (the public key of the person's key). It is not a roster of customers.
    - The registry is signed by its administrator and distributed to the browser extension separately, by a path that does not go through the shop's server.
@@ -42,7 +43,7 @@ The thinking, and what it protects = [ADR-025](ADR-025-watch-by-users-what-it-pr
 
    | Tier | Trigger | Action | Who decides |
    |---|---|---|---|
-   | 1. The person's own screen | The browser extension found a mismatch | Stop that screen and tell the person. Send a report to the shop | Automatic |
+   | 1. The person's own screen | The browser extension or the in-page check found a mismatch | Stop that screen and tell the person. Send a report to the shop | Automatic |
    | 2. The whole shop | The shop received a report | The shop's device re-checks. If the same mismatch appears, stop accepting orders | Automatic |
    | 3. Does not reproduce | On the shop's device, the correct screen appeared | Investigate which it is: a targeted attack, a false report, or a mismatch in the middle of an update | Staff |
 
@@ -67,11 +68,12 @@ The reader is a developer redesigning their own site (ADR-019). We write separat
 
 | Layer | Content |
 |---|---|
-| (a) One shop can adopt on its own | The signed manifests and signatures; splitting the signing keys into two; the public-key manifest; the in-page check; the patrol by the shop's device; the three tiers of stopping accepting orders; redundant report intakes separate from the outward-facing server |
-| (b) Needs someone outside the shop | The common browser extension; the shop registry |
+| (a) One shop can adopt on its own | The signed manifests and signatures; splitting the signing keys into two; the public-key manifest; the in-page check; the three tiers of stopping accepting orders; redundant report intakes separate from the outward-facing server |
+| (b) Needs someone outside the shop | The common browser extension; the shop registry. The patrol by the shop's device also uses the browser extension (moved from (a) after the review of 2026-12-29) |
 
 About (b), all this reference writes is the conditions to be met and the weaknesses when they are taken. It does not write the practicalities of distribution, operation or registration.
-**While (b) does not exist, the only means of noticing a wholesale swap is the patrol by the shop's device.** If the shop's device is recognised, it does not work.
+**While (b) does not exist, the only means of noticing a wholesale swap is the patrol by the shop's device, with a comparing tool the shop prepares itself.** If the shop's device is recognised, it does not work.
+The review of 2026-12-29: a device with the browser extension (including the shop's device) is expected to be recognisable by the server from the order in which it fetches the manifests (design skeleton §7 item 32).
 
 A shop can set up the report intakes by itself. However, the browser extension learns the destinations of the intakes from the registry. While (b) does not exist, what reaches the intakes is only the reports from the in-page check and the test reports from the shop's device.
 The in-page check also, when it finds a mismatch, tells the person and sends a report to the intakes (made a decision in ADR-028 item 8). Its destination arrives together with the page, so if the whole page is swapped, the report is not sent.
@@ -150,7 +152,7 @@ Written in items 31–38 of §7 of the design skeleton (item 39 holds what ADR-0
 - Because who holds the common browser extension and the shop registry is not decided, while they do not exist, the only means of noticing a wholesale swap is the patrol by the shop's device.
 - If only people who have not installed the browser extension are targeted, it goes into tier 3 and does not stop until staff judge.
 - If any one of the person's key that signs the manifests, the common browser extension, or the key of the administrator of the shop registry is taken, the fake becomes "correct". The latter two affect all shops.
-- If the signing key on the inner side is taken, a swap of the public keys cannot be noticed until it is revoked. If the outward-facing server has also been taken, new orders are read with no upper limit on the number of openings.
+- If the signing key on the inner side is taken, a swap of the public keys cannot be noticed (a means of revoking it is not decided; it lasts until the term of the endorsement runs out. Corrected after the review of 2026-12-29). If the outward-facing server has also been taken, new orders are read with no upper limit on the number of openings.
 - During the registry's cooldown, a legitimate replacement of a key does not take effect either.
 - The report intakes become a target for false reports. If all the report intakes are blocked, reports do not arrive.
 

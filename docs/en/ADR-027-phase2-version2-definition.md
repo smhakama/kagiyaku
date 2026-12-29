@@ -33,6 +33,8 @@ When the five are met, the tag `v2.0.0` is made. The reviews are run by the draf
 - A form in which users' devices compare what they saw directly with each other (P2P); a form in which shops patrol each other.
 - Reports from regular customers; a form in which the browser extension remembers the shop's key; a form that uses passkeys for changes to the shop registry (§12 and §13 of the discussion notes).
 - A browser extension of distributable quality; the operation of the shop registry and the report intakes.
+- Found in the review of 2026-12-29 and postponed: a form in which the browser extension fetches the manifests ahead of time, or from somewhere other than the shop's server (to make devices with the browser extension harder to recognise); a means of revoking signatures;
+  how unfinished patrols are counted; the handling of response headers; a measure to clear what remains on customers' devices when resuming; the browser extension looking at which page a request came from.
 - A review by an outside expert. Version 2 is also released still described as "a design under consideration".
 - Of "What is not included in Version 1" in ADR-019, the items other than the watch.
 

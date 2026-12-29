@@ -20,7 +20,7 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
 7. People who used the page during the swap are informed. The range is taken to be from the time of the last patrol that "matched" to the time of the stop.
 8. The in-page check also checks against the program manifest and the public-key manifest, and on a mismatch it tells the person and sends a report to the intakes.
    **(Added on 2026-12-29. Three points that the side writing the sample proposed and the user approved.)** For programs, it fetches the files in the manifest again and compares them (a page cannot read what actually arrived and is running).
-   When the check cannot be completed (the manifest cannot be fetched, or the signature cannot be verified), it does not let the person order.
+   Whether to let the person order when the check cannot be completed (the manifest cannot be fetched, or the signature cannot be verified) is decided by the shop (the table below). The sample does not let them order.
    The in-page check runs on everyone's device, so the consent in item 5 is not asked for. The page shows what it compares and what it sends.
    (The form in the sample; not confirmed with the user one by one: for the public key, it compares the value actually used for sealing. What it sends is the same as in item 4. Which failures are reported and which are not, how many reports one check may send, and how the configuration is served where there is no watch: the user decided on 2026-12-29 that these stay as they are in the sample. The content is under "仮の選び" in `sample/README.md`, Japanese.)
 9. The following are also counted as reports of an abnormality: a report that arrived at only one of the intakes; an envelope that arrived at the inner side and cannot be opened; the inner signature that should be used once a month being used twice.
@@ -40,6 +40,7 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
 | How many patrol devices, and how many means of stopping accepting orders, to have | The shop decides. With only one, the watch stops if that one is blocked |
 | After how many unfinished patrols in a row accepting orders is stopped, and after how many seconds one patrol is cut off (item 11) | The shop decides (the sample uses 3 times and 15 seconds) |
 | Whether to let the person order when the in-page check cannot be completed (item 8) | The shop decides (the sample does not let them order) |
+| The length of the term of the manifests and of the endorsement that approves the inner key | The shop decides (the sample uses 30 days for the program manifest and 60 days for the endorsement). Because a means of revoking is not decided, this is the upper limit on how long it continues after a key is taken (the review of 2026-12-29) |
 
 ## What the reference does not decide (counted as accepted weaknesses)
 
@@ -59,6 +60,7 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
 - The report in item 8 is sent from the customer's device to the intakes without asking for consent. The intakes can see the network address of the device that sent it.
 - The wording and presentation of the consent in item 5 are not decided. The sample showed a minimal form (2026-12-29. `sample/extension/consent.html`).
 - Because of item 11, accepting orders stops when the shop's page is merely slow, even without a swap (when the state in which the shop's device cannot open the page continues a set number of times). The user accepted this (2026-12-29).
+- The weaknesses found in the review of 2026-12-29 are written in the design skeleton §7 items 32, 35, 37 and 40 (devices with the browser extension are expected to be recognisable; there is no means of revoking; a third party's page can cause reports; the never-ending attack can be continued; response headers; what remains after the stop; a third party can cause a stop).
 - Whether the manifest's version has gone back is not checked. If an old manifest that is still within its term is served again, it is not noticed (user, 2026-12-29: not included in the sample either).
 
 Summary document = [design-skeleton.md](design-skeleton.md) §10

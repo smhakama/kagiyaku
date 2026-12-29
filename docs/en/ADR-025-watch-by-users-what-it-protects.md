@@ -31,7 +31,7 @@ This is about the case where only the outward-facing server is taken. The case w
 | | What is working | What is protected |
 |---|---|---|
 | Minimum protection | The seal only. The case where not one part of the watch worked | The names, addresses and contacts already in custody, of people who did not use the screen during the swap |
-| Maximum protection | All of: the seal, the browser extension, the reports, and stopping accepting orders | In addition to the above, everyone who installed the browser extension, and everyone after accepting orders was stopped |
+| Maximum protection | All of: the seal, the browser extension, the reports, and stopping accepting orders | In addition to the above, for what the browser extension compared, people who installed the browser extension, and people who open the screen for the first time after accepting orders was stopped (reworded after the review of 2026-12-29; the owner approved) |
 
 ## Range of loss
 
@@ -54,11 +54,12 @@ In an attack on everyone, the number of people lost comes out roughly as follows
 If we rely only on customer watchers, "time until noticed" has no upper limit. If the browser extension is also installed on a device on the shop's side and the screen is opened at a set interval,
 then in an attack on everyone, the maximum loss is expected to be held to "the patrol interval + the re-check + until stopped" (ADR-026).
 This upper limit does not hold in the case where the shop's device is recognised and served only the correct screen, nor for a targeted attack.
+Found in the review of 2026-12-29: this upper limit also does not hold when the form that never ends the response is continued with matching patrols in between. The swapped screen is also expected to remain on customers' devices after accepting orders is stopped, so the loss does not end at the stop (design skeleton §7 item 40).
 
 ## Places not confirmed
 
 **Confirmed on 2026-12-29 (the owner): no majority vote is used. A form in which users' devices compare directly with each other (P2P) is postponed.** The first point below, and the P2P part of the second, are decisions.
-The rest of the second point (postponing patrols between shops; not including voting and reputation mechanisms or a watch over the whole Web) and the third point remain the drafter's proposals.
+**Confirmed on 2026-12-29, after the design review (the owner): patrols between shops are postponed (ADR-027). Voting and reputation mechanisms and a watch over the whole Web are not included. The table of the range of protection is approved with the wording corrected after the review.** All three points below are decisions.
 
 - **No majority vote.** The material at the start of the discussion was a concept in which many devices bring their results together and judge by majority vote.
   The drafter put forward the form "compare against the signed manifest, and if there is one mismatch, start a re-check".
@@ -80,7 +81,9 @@ The rest of the second point (postponing patrols between shops; not including vo
 
 - Version 1 was published with "notice early", one of the axes of the claim, left empty (ADR-019). If the outward-facing server stays taken over, the values before sealing are stolen, and this cannot be noticed.
 - Users' devices see what was actually served. A watcher placed outside the shop, once recognised, is served only the correct screen.
-  Users' devices are the very side being targeted, so we see this trick as hard to use against them.
+  Users' devices are the very side being targeted, so we saw this trick as hard to use against them.
+  **The review of 2026-12-29 weakened this view.** A device with the browser extension is expected to be recognisable by the server from the order in which it fetches the manifests (design skeleton §7 item 32).
+  Only a watcher that behaves the same as a device without the browser extension cannot be recognised.
 - Unless what is protected and how much is lost are put into words, the words "being watched over" are read as stronger than the reality.
 
 ## Accepted weaknesses
