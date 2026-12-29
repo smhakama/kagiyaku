@@ -4,7 +4,7 @@
 
 - Date: 2026-12-29
 - Status: decided (the owner). The proposals were put forward by the drafter, and the owner gave an OK to each item. The section "Proposals for details" has not received individual OKs
-- Position: a design under consideration. Not reviewed by a human expert. **There is no sample, and it has not been run and verified**
+- Position: a design under consideration. Not reviewed by a human expert. **When this was written there was no sample. On 2026-12-29 a sample for the first half of the chain was written (`sample/README.md`, section "第 3 段", Japanese; it has only been run on one version of Firefox)**
 
 The thinking, and what it protects = [ADR-025](ADR-025-watch-by-users-what-it-protects.md). Discussion notes = [../research/ideas/20261229-町会の見守り.md](../research/ideas/20261229-町会の見守り.md).
 
@@ -137,9 +137,10 @@ When a standard browser mechanism (WAICT and the like) becomes usable, the check
 What is not verified:
 
 - How reliably a browser extension can read the contents of the program that arrived. It is expected to differ by browser (Firefox has an interface for reading the contents that arrived. Chrome has not been verified).
+  2026-12-29: on Firefox 162, the sample's extension could read the responses for the HTML, the scripts, the style sheet and the public key. A style sheet served in a form that may be kept locally was sometimes not visible (`docs/research/verification/20261229-見守りの通しの確認.md`, Japanese).
 - How far browser extensions can be used in smartphone browsers (only secondary information was seen).
 - The right values for the length of the cooldown, the patrol interval, and the number of report intakes.
-- Whether the sample's screen (`sample/web/`) has a form that fits this check.
+- Whether the sample's screen (`sample/web/`) has a form that fits this check. 2026-12-29: for the extension's check, it could be used as it is (the in-page check has not been looked at yet).
 
 ## Accepted weaknesses
 

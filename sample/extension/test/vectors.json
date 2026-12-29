@@ -1,0 +1,236 @@
+[
+ {
+  "name": "プログラムの一覧: 正しい",
+  "type": "programs",
+  "signed": {
+   "payload": "eyJraW5kIjoicHJvZ3JhbXMiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwidmVyc2lvbiI6MywiaXNzdWVkX2F0IjoiMjAyNi0xMi0yOVQxMTowMDowMFoiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0zMFQxMjowMDowMFoiLCJmaWxlcyI6eyIvIjoiYjdkMDgyZWUxMmU5MWI3NTZlYTIyZTg1MTNiODU5NGVlYmNmNWQzOWZhYjgxM2RhM2NiNTU3OTRkYzg4OGFkNyIsIi9hcHAuanMiOiJhMTcyY2VkY2FlNDc0NzRiNjE1YzU0ZDUxMGE1ZDg0YThkZWEzMDMyZTk1ODU4NzQzMGI0MTM1MzhiZTNmMzMzIn19",
+   "signature": "6mBTm/Nm9aCgnZW2vSBunxGRHjhvDt7+toprIBScuNX7UELGLaJClIYX+bzgGC/zlB8WTkYpX0dRl9ZqkyiXAw=="
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-29T12:00:00Z",
+  "want": "ok"
+ },
+ {
+  "name": "プログラムの一覧: 中身を書き換えた",
+  "type": "programs",
+  "signed": {
+   "payload": "eyJraW5kIjoicHJvZ3JhbXMiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwidmVyc2lvbiI6NCwiaXNzdWVkX2F0IjoiMjAyNi0xMi0yOVQxMTowMDowMFoiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0zMFQxMjowMDowMFoiLCJmaWxlcyI6eyIvIjoiYjdkMDgyZWUxMmU5MWI3NTZlYTIyZTg1MTNiODU5NGVlYmNmNWQzOWZhYjgxM2RhM2NiNTU3OTRkYzg4OGFkNyIsIi9hcHAuanMiOiJhMTcyY2VkY2FlNDc0NzRiNjE1YzU0ZDUxMGE1ZDg0YThkZWEzMDMyZTk1ODU4NzQzMGI0MTM1MzhiZTNmMzMzIn19",
+   "signature": "6mBTm/Nm9aCgnZW2vSBunxGRHjhvDt7+toprIBScuNX7UELGLaJClIYX+bzgGC/zlB8WTkYpX0dRl9ZqkyiXAw=="
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-29T12:00:00Z",
+  "want": "signature"
+ },
+ {
+  "name": "プログラムの一覧: 別の鍵で署名した",
+  "type": "programs",
+  "signed": {
+   "payload": "eyJraW5kIjoicHJvZ3JhbXMiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwidmVyc2lvbiI6MywiaXNzdWVkX2F0IjoiMjAyNi0xMi0yOVQxMTowMDowMFoiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0zMFQxMjowMDowMFoiLCJmaWxlcyI6eyIvIjoiYjdkMDgyZWUxMmU5MWI3NTZlYTIyZTg1MTNiODU5NGVlYmNmNWQzOWZhYjgxM2RhM2NiNTU3OTRkYzg4OGFkNyIsIi9hcHAuanMiOiJhMTcyY2VkY2FlNDc0NzRiNjE1YzU0ZDUxMGE1ZDg0YThkZWEzMDMyZTk1ODU4NzQzMGI0MTM1MzhiZTNmMzMzIn19",
+   "signature": "RmUH/zgR2NDrhh+S8gvhDsTafcmsNA1EglPXt+nP9fJtM9cltSXjFqZbEYz+oSx0bQHZGnn8NgidjnQYVu0lAg=="
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-29T12:00:00Z",
+  "want": "signature"
+ },
+ {
+  "name": "プログラムの一覧: 別の種類として署名した",
+  "type": "programs",
+  "signed": {
+   "payload": "eyJraW5kIjoicHJvZ3JhbXMiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwidmVyc2lvbiI6MywiaXNzdWVkX2F0IjoiMjAyNi0xMi0yOVQxMTowMDowMFoiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0zMFQxMjowMDowMFoiLCJmaWxlcyI6eyIvIjoiYjdkMDgyZWUxMmU5MWI3NTZlYTIyZTg1MTNiODU5NGVlYmNmNWQzOWZhYjgxM2RhM2NiNTU3OTRkYzg4OGFkNyIsIi9hcHAuanMiOiJhMTcyY2VkY2FlNDc0NzRiNjE1YzU0ZDUxMGE1ZDg0YThkZWEzMDMyZTk1ODU4NzQzMGI0MTM1MzhiZTNmMzMzIn19",
+   "signature": "2ntTT6Q6g4FBlgxaqoxX2aPJREekUCUZSfKEgfynBIN6brk64+7rUR2fbFAXPWxIR5DkpF8aIBY3NcpDMpbzDw=="
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-29T12:00:00Z",
+  "want": "signature"
+ },
+ {
+  "name": "プログラムの一覧: 別の店",
+  "type": "programs",
+  "signed": {
+   "payload": "eyJraW5kIjoicHJvZ3JhbXMiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwidmVyc2lvbiI6MywiaXNzdWVkX2F0IjoiMjAyNi0xMi0yOVQxMTowMDowMFoiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0zMFQxMjowMDowMFoiLCJmaWxlcyI6eyIvIjoiYjdkMDgyZWUxMmU5MWI3NTZlYTIyZTg1MTNiODU5NGVlYmNmNWQzOWZhYjgxM2RhM2NiNTU3OTRkYzg4OGFkNyIsIi9hcHAuanMiOiJhMTcyY2VkY2FlNDc0NzRiNjE1YzU0ZDUxMGE1ZDg0YThkZWEzMDMyZTk1ODU4NzQzMGI0MTM1MzhiZTNmMzMzIn19",
+   "signature": "6mBTm/Nm9aCgnZW2vSBunxGRHjhvDt7+toprIBScuNX7UELGLaJClIYX+bzgGC/zlB8WTkYpX0dRl9ZqkyiXAw=="
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:9999",
+  "now": "2026-12-29T12:00:00Z",
+  "want": "shop"
+ },
+ {
+  "name": "プログラムの一覧: 期限のちょうどの時刻",
+  "type": "programs",
+  "signed": {
+   "payload": "eyJraW5kIjoicHJvZ3JhbXMiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwidmVyc2lvbiI6MywiaXNzdWVkX2F0IjoiMjAyNi0xMi0yOVQxMTowMDowMFoiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0zMFQxMjowMDowMFoiLCJmaWxlcyI6eyIvIjoiYjdkMDgyZWUxMmU5MWI3NTZlYTIyZTg1MTNiODU5NGVlYmNmNWQzOWZhYjgxM2RhM2NiNTU3OTRkYzg4OGFkNyIsIi9hcHAuanMiOiJhMTcyY2VkY2FlNDc0NzRiNjE1YzU0ZDUxMGE1ZDg0YThkZWEzMDMyZTk1ODU4NzQzMGI0MTM1MzhiZTNmMzMzIn19",
+   "signature": "6mBTm/Nm9aCgnZW2vSBunxGRHjhvDt7+toprIBScuNX7UELGLaJClIYX+bzgGC/zlB8WTkYpX0dRl9ZqkyiXAw=="
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-30T12:00:00Z",
+  "want": "expired"
+ },
+ {
+  "name": "プログラムの一覧: 期限の 1 秒前",
+  "type": "programs",
+  "signed": {
+   "payload": "eyJraW5kIjoicHJvZ3JhbXMiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwidmVyc2lvbiI6MywiaXNzdWVkX2F0IjoiMjAyNi0xMi0yOVQxMTowMDowMFoiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0zMFQxMjowMDowMFoiLCJmaWxlcyI6eyIvIjoiYjdkMDgyZWUxMmU5MWI3NTZlYTIyZTg1MTNiODU5NGVlYmNmNWQzOWZhYjgxM2RhM2NiNTU3OTRkYzg4OGFkNyIsIi9hcHAuanMiOiJhMTcyY2VkY2FlNDc0NzRiNjE1YzU0ZDUxMGE1ZDg0YThkZWEzMDMyZTk1ODU4NzQzMGI0MTM1MzhiZTNmMzMzIn19",
+   "signature": "6mBTm/Nm9aCgnZW2vSBunxGRHjhvDt7+toprIBScuNX7UELGLaJClIYX+bzgGC/zlB8WTkYpX0dRl9ZqkyiXAw=="
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-30T11:59:59Z",
+  "want": "ok"
+ },
+ {
+  "name": "プログラムの一覧: ファイルが無い",
+  "type": "programs",
+  "signed": {
+   "payload": "eyJraW5kIjoicHJvZ3JhbXMiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwidmVyc2lvbiI6MywiaXNzdWVkX2F0IjoiMjAyNi0xMi0yOVQxMTowMDowMFoiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0zMFQxMjowMDowMFoiLCJmaWxlcyI6bnVsbH0=",
+   "signature": "7OXbdkeXDgVJ3TKjHEZ5i4ftkiBee2LO7fyjdMrq2t1m/a/GJOYbuQ4CXLEicIPtZgTzzFWuIe5/1eezBkCXBg=="
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-29T12:00:00Z",
+  "want": "format"
+ },
+ {
+  "name": "プログラムの一覧: payload が base64 でない",
+  "type": "programs",
+  "signed": {
+   "payload": "***",
+   "signature": "6mBTm/Nm9aCgnZW2vSBunxGRHjhvDt7+toprIBScuNX7UELGLaJClIYX+bzgGC/zlB8WTkYpX0dRl9ZqkyiXAw=="
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-29T12:00:00Z",
+  "want": "format"
+ },
+ {
+  "name": "公開鍵の一覧: 正しい",
+  "type": "pubkeys",
+  "bundle": {
+   "list": {
+    "payload": "eyJraW5kIjoicHVia2V5cyIsInNob3AiOiJodHRwOi8vMTI3LjAuMC4xOjgwOTgiLCJpc3N1ZWRfYXQiOiIyMDI2LTEyLTI5VDExOjAwOjAwWiIsImV4cGlyZXNfYXQiOiIyMDI2LTEyLTMwVDEyOjAwOjAwWiIsImtleXMiOlt7ImtleV9pZCI6Im9yZGVyLTIwMjYtMTIiLCJwdXJwb3NlIjoic2hpcHBpbmciLCJwdWJsaWNfa2V5IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Yz0ifV19",
+    "signature": "Iv6Uh/dYX7RyfjcJ3njSYnXLEWNI5Cfu17ptdpdwbCSItNC8fzZYX7BtwR86KhZsmUZsAPd5ED+zhi7dg95jDA=="
+   },
+   "endorsement": {
+    "payload": "eyJraW5kIjoiZW5kb3JzZW1lbnQiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwiaW5uZXJfcHVibGljX2tleSI6ImdUbDNEcWg5RjE5V28xUm13MHgrek11TmlwRzA3amVpWGZZUFc0L0pzNVE9IiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMzFUMTI6MDA6MDBaIn0=",
+    "signature": "92yvMmHeYSd1mVmQGQ2d/sNALW9OgsMB1xpv+bGJlrXd8aV673Bp96Xi6yswpRc/UocqI+8jiWB7lDlyHipEAQ=="
+   }
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-29T12:00:00Z",
+  "want": "ok"
+ },
+ {
+  "name": "公開鍵の一覧: 認めていない鍵で署名した",
+  "type": "pubkeys",
+  "bundle": {
+   "list": {
+    "payload": "eyJraW5kIjoicHVia2V5cyIsInNob3AiOiJodHRwOi8vMTI3LjAuMC4xOjgwOTgiLCJpc3N1ZWRfYXQiOiIyMDI2LTEyLTI5VDExOjAwOjAwWiIsImV4cGlyZXNfYXQiOiIyMDI2LTEyLTMwVDEyOjAwOjAwWiIsImtleXMiOlt7ImtleV9pZCI6Im9yZGVyLTIwMjYtMTIiLCJwdXJwb3NlIjoic2hpcHBpbmciLCJwdWJsaWNfa2V5IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Yz0ifV19",
+    "signature": "cYlz9dlu0qdR9FO6BViBmgixg3abOIm7bjxFv9PCvz9ld1FVzXFWoY9fwp2cYiSV7KLBobFKUlXNEkVjIuo8BA=="
+   },
+   "endorsement": {
+    "payload": "eyJraW5kIjoiZW5kb3JzZW1lbnQiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwiaW5uZXJfcHVibGljX2tleSI6ImdUbDNEcWg5RjE5V28xUm13MHgrek11TmlwRzA3amVpWGZZUFc0L0pzNVE9IiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMzFUMTI6MDA6MDBaIn0=",
+    "signature": "92yvMmHeYSd1mVmQGQ2d/sNALW9OgsMB1xpv+bGJlrXd8aV673Bp96Xi6yswpRc/UocqI+8jiWB7lDlyHipEAQ=="
+   }
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-29T12:00:00Z",
+  "want": "signature"
+ },
+ {
+  "name": "公開鍵の一覧: 人の鍵で署名した",
+  "type": "pubkeys",
+  "bundle": {
+   "list": {
+    "payload": "eyJraW5kIjoicHVia2V5cyIsInNob3AiOiJodHRwOi8vMTI3LjAuMC4xOjgwOTgiLCJpc3N1ZWRfYXQiOiIyMDI2LTEyLTI5VDExOjAwOjAwWiIsImV4cGlyZXNfYXQiOiIyMDI2LTEyLTMwVDEyOjAwOjAwWiIsImtleXMiOlt7ImtleV9pZCI6Im9yZGVyLTIwMjYtMTIiLCJwdXJwb3NlIjoic2hpcHBpbmciLCJwdWJsaWNfa2V5IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Yz0ifV19",
+    "signature": "rlHi1CoTbHISjiPf5MYIRXBfZr6GNbsXwMDSAiaXHuAbUBK1weUyYaI9t700uPAJSopsV8JHTAYbkaXue7VTDg=="
+   },
+   "endorsement": {
+    "payload": "eyJraW5kIjoiZW5kb3JzZW1lbnQiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwiaW5uZXJfcHVibGljX2tleSI6ImdUbDNEcWg5RjE5V28xUm13MHgrek11TmlwRzA3amVpWGZZUFc0L0pzNVE9IiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMzFUMTI6MDA6MDBaIn0=",
+    "signature": "92yvMmHeYSd1mVmQGQ2d/sNALW9OgsMB1xpv+bGJlrXd8aV673Bp96Xi6yswpRc/UocqI+8jiWB7lDlyHipEAQ=="
+   }
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-29T12:00:00Z",
+  "want": "signature"
+ },
+ {
+  "name": "公開鍵の一覧: 認めた者が人の鍵でない",
+  "type": "pubkeys",
+  "bundle": {
+   "list": {
+    "payload": "eyJraW5kIjoicHVia2V5cyIsInNob3AiOiJodHRwOi8vMTI3LjAuMC4xOjgwOTgiLCJpc3N1ZWRfYXQiOiIyMDI2LTEyLTI5VDExOjAwOjAwWiIsImV4cGlyZXNfYXQiOiIyMDI2LTEyLTMwVDEyOjAwOjAwWiIsImtleXMiOlt7ImtleV9pZCI6Im9yZGVyLTIwMjYtMTIiLCJwdXJwb3NlIjoic2hpcHBpbmciLCJwdWJsaWNfa2V5IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Yz0ifV19",
+    "signature": "Iv6Uh/dYX7RyfjcJ3njSYnXLEWNI5Cfu17ptdpdwbCSItNC8fzZYX7BtwR86KhZsmUZsAPd5ED+zhi7dg95jDA=="
+   },
+   "endorsement": {
+    "payload": "eyJraW5kIjoiZW5kb3JzZW1lbnQiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwiaW5uZXJfcHVibGljX2tleSI6ImdUbDNEcWg5RjE5V28xUm13MHgrek11TmlwRzA3amVpWGZZUFc0L0pzNVE9IiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMzFUMTI6MDA6MDBaIn0=",
+    "signature": "rBe4mrVHZDbXY7rdFQ9hozzdgVreALx52o944VFYcAn4329qLJlzgbARbkl3pWh/oiDNJxhUI5NeaxNq5Hp4Aw=="
+   }
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-29T12:00:00Z",
+  "want": "signature"
+ },
+ {
+  "name": "公開鍵の一覧: 認めた期限が切れた",
+  "type": "pubkeys",
+  "bundle": {
+   "list": {
+    "payload": "eyJraW5kIjoicHVia2V5cyIsInNob3AiOiJodHRwOi8vMTI3LjAuMC4xOjgwOTgiLCJpc3N1ZWRfYXQiOiIyMDI2LTEyLTI5VDExOjAwOjAwWiIsImV4cGlyZXNfYXQiOiIyMDI2LTEyLTMwVDEyOjAwOjAwWiIsImtleXMiOlt7ImtleV9pZCI6Im9yZGVyLTIwMjYtMTIiLCJwdXJwb3NlIjoic2hpcHBpbmciLCJwdWJsaWNfa2V5IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Yz0ifV19",
+    "signature": "Iv6Uh/dYX7RyfjcJ3njSYnXLEWNI5Cfu17ptdpdwbCSItNC8fzZYX7BtwR86KhZsmUZsAPd5ED+zhi7dg95jDA=="
+   },
+   "endorsement": {
+    "payload": "eyJraW5kIjoiZW5kb3JzZW1lbnQiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwiaW5uZXJfcHVibGljX2tleSI6ImdUbDNEcWg5RjE5V28xUm13MHgrek11TmlwRzA3amVpWGZZUFc0L0pzNVE9IiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMjlUMTI6MDE6MDBaIn0=",
+    "signature": "byd/0d9nDT9zFbFOe6emepzYBWttMdakClrfLro4/9IjzDNX0HHOCyNleiHU4EnpC9/Ivf7eSogIU3+aCaH2DQ=="
+   }
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-29T13:00:00Z",
+  "want": "expired"
+ },
+ {
+  "name": "公開鍵の一覧: 一覧の期限が切れた",
+  "type": "pubkeys",
+  "bundle": {
+   "list": {
+    "payload": "eyJraW5kIjoicHVia2V5cyIsInNob3AiOiJodHRwOi8vMTI3LjAuMC4xOjgwOTgiLCJpc3N1ZWRfYXQiOiIyMDI2LTEyLTI5VDExOjAwOjAwWiIsImV4cGlyZXNfYXQiOiIyMDI2LTEyLTMwVDEyOjAwOjAwWiIsImtleXMiOlt7ImtleV9pZCI6Im9yZGVyLTIwMjYtMTIiLCJwdXJwb3NlIjoic2hpcHBpbmciLCJwdWJsaWNfa2V5IjoiQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Yz0ifV19",
+    "signature": "Iv6Uh/dYX7RyfjcJ3njSYnXLEWNI5Cfu17ptdpdwbCSItNC8fzZYX7BtwR86KhZsmUZsAPd5ED+zhi7dg95jDA=="
+   },
+   "endorsement": {
+    "payload": "eyJraW5kIjoiZW5kb3JzZW1lbnQiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwiaW5uZXJfcHVibGljX2tleSI6ImdUbDNEcWg5RjE5V28xUm13MHgrek11TmlwRzA3amVpWGZZUFc0L0pzNVE9IiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMzFUMTI6MDA6MDBaIn0=",
+    "signature": "92yvMmHeYSd1mVmQGQ2d/sNALW9OgsMB1xpv+bGJlrXd8aV673Bp96Xi6yswpRc/UocqI+8jiWB7lDlyHipEAQ=="
+   }
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-30T13:00:00Z",
+  "want": "expired"
+ },
+ {
+  "name": "公開鍵の一覧: 別の店の一覧",
+  "type": "pubkeys",
+  "bundle": {
+   "list": {
+    "payload": "eyJraW5kIjoicHVia2V5cyIsInNob3AiOiJodHRwOi8vb3RoZXIuZXhhbXBsZSIsImlzc3VlZF9hdCI6IjIwMjYtMTItMjlUMTE6MDA6MDBaIiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMzBUMTI6MDA6MDBaIiwia2V5cyI6W3sia2V5X2lkIjoib3JkZXItMjAyNi0xMiIsInB1cnBvc2UiOiJzaGlwcGluZyIsInB1YmxpY19rZXkiOiJCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjPSJ9XX0=",
+    "signature": "OxHhcT7FfG30zFC6IO3HAQvS7abzcg97aaeqlthaG2frNaIBVHgYqHRUgnajG1bA8rGCTGRpnXuvX+WhJp/xAQ=="
+   },
+   "endorsement": {
+    "payload": "eyJraW5kIjoiZW5kb3JzZW1lbnQiLCJzaG9wIjoiaHR0cDovLzEyNy4wLjAuMTo4MDk4IiwiaW5uZXJfcHVibGljX2tleSI6ImdUbDNEcWg5RjE5V28xUm13MHgrek11TmlwRzA3amVpWGZZUFc0L0pzNVE9IiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMzFUMTI6MDA6MDBaIn0=",
+    "signature": "92yvMmHeYSd1mVmQGQ2d/sNALW9OgsMB1xpv+bGJlrXd8aV673Bp96Xi6yswpRc/UocqI+8jiWB7lDlyHipEAQ=="
+   }
+  },
+  "root_public_key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+  "shop": "http://127.0.0.1:8098",
+  "now": "2026-12-29T12:00:00Z",
+  "want": "shop"
+ }
+]

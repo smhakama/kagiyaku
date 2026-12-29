@@ -1,0 +1,55 @@
+// 開発機での、店の端末の「代わり」。Firefox と拡張が無い機械で、机から先の流れを通すためにだけ使う。
+// 拡張と同じ部品 (extension/lib) で比べるが、ブラウザではない。画面を動かさないので、
+// 画面が後から読み込むもの (足されたスクリプト) は見ない。設計の「店の端末」の確認には数えない。
+//
+// 使い方: node scripts/patrol-standin.mjs <店> <登録簿のファイル> <机の URL> [--clock-add-days N]
+//   合言葉は、環境変数 KY_PATROL_TOKEN から読む。--clock-add-days は、端末の時計を先へ進めたと見立てる (期限切れの確認用)。
+import { readFileSync } from "node:fs";
+import { PUBKEY_PATH, inspect, loadLists } from "../extension/lib/inspect.mjs";
+
+const [shop, registryPath, deskUrl, ...rest] = process.argv.slice(2);
+const addDays = rest[0] === "--clock-add-days" ? Number(rest[1]) : 0;
+const token = process.env.KY_PATROL_TOKEN;
+if (!shop || !registryPath || !deskUrl || !token || Number.isNaN(addDays)) {
+  console.error("使い方: node scripts/patrol-standin.mjs <店> <登録簿のファイル> <机の URL> [--clock-add-days N]");
+  process.exit(2);
+}
+const entry = JSON.parse(readFileSync(registryPath, "utf8")).shops[shop];
+if (!entry) throw new Error("登録簿に、この店が無い");
+const now = Date.now() + addDays * 24 * 3600 * 1000;
+
+async function fetchJson(url) {
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) throw new Error("status " + response.status);
+  return response.json();
+}
+async function body(path) {
+  return new Uint8Array(await (await fetch(shop + path, { cache: "no-store" })).arrayBuffer());
+}
+const typeOf = (path) => (path === "/" ? "main_frame" : path.endsWith(".css") ? "stylesheet" : "script");
+
+const lists = await loadLists(fetchJson, shop, entry.root_public_key, now);
+// 一覧が確かめられないときも、画面の頭だけは取りに行く (「一覧が無い」という食い違いになる)。
+const paths = lists.programs ? Object.keys(lists.programs.files) : ["/"];
+const findings = [];
+let checked = 0;
+for (const path of paths) {
+  const found = await inspect(lists, typeOf(path), shop + path, await body(path));
+  checked++;
+  if (found) findings.push(found);
+}
+const key = await inspect(lists, "xmlhttprequest", shop + PUBKEY_PATH, await body(PUBKEY_PATH));
+checked++;
+if (key) findings.push(key);
+
+const result = {
+  shop, at: new Date().toISOString(), ok: findings.length === 0, checked, list_version: lists.programs?.version ?? 0,
+  findings: findings.slice(0, 50).map(({ kind, path, sha256 }) => ({ kind, path, sha256 })),
+};
+const posted = await fetch(deskUrl + "/patrol", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+  body: JSON.stringify(result),
+});
+console.log(JSON.stringify({ ok: result.ok, checked, kinds: [...new Set(findings.map((f) => f.kind))].sort(), paths: findings.map((f) => f.path).slice(0, 5), posted: posted.status }));
+if (!posted.ok && posted.status !== 500) process.exit(1);

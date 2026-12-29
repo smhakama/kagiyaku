@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# 見守りの流れを、本物のプロセス (外向き・手前の入口・受け口 2 つ・机・内側) で通しで確かめる。開発機用。
+#
+# **この確認は、拡張を通らない。** 開発機には Firefox が無いので、顧客の端末の知らせは手で入れ、
+# 店の端末の見回りは、代わりの道具 (scripts/patrol-standin.mjs。拡張と同じ部品で比べるが、ブラウザではない) で行う。
+# 「丸ごとのすり替えに、拡張が気づく」ことは、Firefox のある側で別に確かめる (docs/research/verification/)。
+#
+# 検討中の見本であり、専門家の点検を受けていない。
+# 使い方: sample/ の中で  scripts/e2e-watch.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+ROOT="var/e2e-watch"
+fail() { echo "NG: $*" >&2; exit 1; }
+ok() { echo "OK: $*"; }
+
+[ -d web/node_modules/@hpke/core ] || fail "ブラウザ側の部品が無い。先に (cd web && npm install --ignore-scripts) を行う"
+# shellcheck source=scripts/watch-lib.sh
+. scripts/watch-lib.sh
+
+umask 077
+rm -rf "$ROOT"
+mkdir -p "$ROOT" bin
+go build -o bin/ ./cmd/...
+# 月の切り替えの確認にだけ、時計を進められる確認用のビルドの inner を使う。
+go build -tags fakeclock -o bin/fakeclock/ ./cmd/inner
+
+PIDS=()
+cleanup() {
+  for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
+  rm -rf "$ROOT/inner/keys" "$ROOT/inner/watch/inner-sign.key" "$ROOT/human" "$ROOT/ext/store/store-terminal.json"
+}
+trap cleanup EXIT
+
+watch_env
+KY_DESK_INTERVAL=300ms watch_start bin
+REGISTRY="$ROOT/ext/customer/registry.json"
+N=0
+
+state() { bin/watchdesk state -url "$DESK_URL"; }
+field() { state | sed -n "s/.*\"$1\":\([a-z0-9]*\).*/\1/p"; } # 状態の中の、真偽か数の項目を 1 つ取る
+expect() { # expect 項目 値 説明
+  local got; got="$(field "$1")"
+  [ "$got" = "$2" ] || fail "$3 ($1 が $got。$2 のはず。状態: $(state))"
+}
+front_status() { curl -s -o /dev/null -w '%{http_code}' "$KY_WATCH_SHOP$1"; }
+patrol() { node scripts/patrol-standin.mjs "$KY_WATCH_SHOP" "$REGISTRY" "$DESK_URL" "$@"; }
+report() { # report 受け口の URL...: 顧客の端末の拡張が送る形の知らせを、手で入れる
+  N=$((N + 1))
+  local body url
+  body="$(printf '{"id":"%032x","shop":"%s","kind":"mismatch","path":"/app.js","sha256":"%064d","list_version":1,"at":"2026-12-29T00:00:00Z"}' "$N" "$KY_WATCH_SHOP" 0)"
+  for url in "$@"; do
+    [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "$body" "$url/reports")" = 204 ] || fail "受け口 $url が知らせを受けなかった"
+  done
+}
+wait_field() { # wait_field 項目 値: 机が受け口から取ってくるのを待つ
+  for _ in $(seq 1 50); do
+    if [ "$(field "$1")" = "$2" ]; then return 0; fi
+    sleep 0.1
+  done
+  fail "$1 が $2 にならない (状態: $(state))"
+}
+resume() {
+  scripts/watch-swap.sh "$ROOT" off >/dev/null
+  bin/watchdesk resume -url "$DESK_URL" -yes >/dev/null
+  expect halted false "再開できていない"
+  [ "$(front_status /)" = 200 ] || fail "再開の後も、手前の入口が通さない"
+}
+expect_halt() { # expect_halt 説明 見つけるはずの種類: 見回りの代わりを 1 回動かし、止まることを見る
+  local out; out="$(patrol "${@:3}")"
+  grep -q '"ok":false' <<<"$out" || fail "$1: 見回りが食い違いを見つけなかった ($out)"
+  grep -q "\"$2\"" <<<"$out" || fail "$1: 食い違いの種類が $2 でない ($out)"
+  expect halted true "$1: 受付が止まっていない"
+  expect front_halted true "$1: 手前の入口に、止める操作が届いていない"
+  [ "$(front_status /)" = 503 ] || fail "$1: 手前の入口が、まだ通している"
+  [ "$(front_status /api/pubkey)" = 503 ] || fail "$1: 手前の入口が、公開鍵をまだ配っている"
+  if bin/inner pull >"$ROOT/pull.out" 2>&1; then fail "$1: 止めた後に、内側が封を取りに行った"; fi
+  grep -q "受付を止めている" "$ROOT/pull.out" || fail "$1: 内側が、別の理由で止まった ($(cat "$ROOT/pull.out"))"
+  ok "$1 → 見回りが見つけ ($2)、受付が止まった (手前の入口 503・内側は取りに行かない)"
+}
+
+# --- 1. すり替えていないときは、止まらない ---
+[ "$(front_status /)" = 200 ] || fail "手前の入口から画面が出ない"
+[ "$(front_status /inner/pending)" = 404 ] || fail "手前の入口が、内側の口を通している"
+out="$(patrol)"
+grep -q '"ok":true' <<<"$out" || fail "すり替えていないのに、見回りが食い違いを見つけた ($out)"
+(cd web && node interop/order.mjs "$KY_WATCH_SHOP" "e2e-watch-shimei" "e2e-watch-banchi") >/dev/null || fail "手前の入口を通して、注文を送れない"
+bin/inner pull >"$ROOT/pull.out" 2>&1 || fail "内側が封を取りに行けない ($(cat "$ROOT/pull.out"))"
+grep -q "保管した: 1 件" "$ROOT/pull.out" || fail "注文の封を保管していない"
+expect halted false "すり替えていないのに、止まった"
+expect patrols_ok 1 "正しい見回りを数えていない"
+ok "すり替えていないとき: 見回りは合い ($out)、注文が通り、受付は止まらない"
+
+# --- 2. 月の鍵の切り替えをはさんでも、止まらない ---
+before="$(curl -s "$KY_OUTER_URL/api/pubkey")"
+KY_FAKE_CLOCK_ADD=840h bin/fakeclock/inner rotate >"$ROOT/rotate.out" 2>&1 || fail "先の月の鍵に切り替えられない ($(cat "$ROOT/rotate.out"))"
+after="$(curl -s "$KY_OUTER_URL/api/pubkey")"
+[ "$before" != "$after" ] || fail "前提: 月を進めたのに、公開鍵が替わっていない"
+out="$(patrol)"
+grep -q '"ok":true' <<<"$out" || fail "月の鍵を切り替えたら、見回りが食い違いを見つけた ($out)"
+expect halted false "月の鍵を切り替えたら、止まった"
+ok "月の鍵の切り替え (内側が、新しい公開鍵の一覧に署名して届けた) をはさんでも、止まらない"
+scripts/watch-swap.sh "$ROOT" off >/dev/null # 今月の鍵に戻す
+
+# --- 3. 嘘の知らせだけでは、止まらない ---
+for _ in 1 2 3 4 5; do report "$RECEIVER_A_URL" "$RECEIVER_B_URL"; done
+wait_field reports 5
+expect pending true "知らせを受けたのに、見直しに入っていない"
+patrol >/dev/null; patrol >/dev/null
+expect escalations 0 "正しい見回り 2 回で、見直しを終えた"
+patrol >/dev/null
+expect escalations 1 "正しい見回りが 3 回つづいたのに、係に回していない"
+expect halted false "嘘の知らせで、受付が止まった"
+[ "$(front_status /)" = 200 ] || fail "嘘の知らせで、手前の入口が止まった"
+ok "嘘の知らせ 5 件 (受け口 2 つに届き、重なりを除いて 5 件) → 見直し 3 回とも合う → 止めずに、係に回した"
+
+# --- 4. 受け口を 1 つ落とす → 丸ごとのすり替え → 知らせ → 見直し → 受付を止める ---
+kill "$RECEIVER_A_PID"; wait "$RECEIVER_A_PID" 2>/dev/null || true
+scripts/watch-swap.sh "$ROOT" all >/dev/null
+report "$RECEIVER_B_URL"
+wait_field reports 6
+expect pending true "残った受け口の知らせで、見直しに入っていない"
+expect halted false "知らせだけで、止まった"
+expect_halt "受け口を 1 つ落とした後の、丸ごとのすり替え" mismatch
+grep -q '"type":"halt"' "$ROOT/watchdesk/events.jsonl" || fail "机の記録に、止めたことが無い"
+
+# --- 5. 止めた後は、人が再開するまで止まったまま ---
+# (止めている間の見回りは、手前の入口の「止めています」の画面を見るので、食い違いになる。
+#  正しい見回りがつづいても再開しないことは、Go の試験 TestResumeOnlyByCommandAndPatrolDoesNotResume が見ている。)
+scripts/watch-swap.sh "$ROOT" off >/dev/null
+patrol >/dev/null; patrol >/dev/null
+expect halted true "外向きを元に戻しただけで、受付が再開した"
+if bin/watchdesk resume -url "$DESK_URL" >/dev/null 2>&1; then fail "-yes なしで再開できた"; fi
+[ "$(front_status /)" = 503 ] || fail "-yes なしの再開で、手前の入口が通した"
+resume
+ok "止めた後は、外向きを元に戻しても止まったまま。人の操作 (resume -yes) で再開した"
+
+# --- 6. ほかの差し替えと、一覧の異常でも止まる (知らせが無くても、見回りから止める) ---
+scripts/watch-swap.sh "$ROOT" html >/dev/null
+expect_halt "画面の頭 (index.html) だけの書き換え" mismatch
+resume
+scripts/watch-swap.sh "$ROOT" vendor >/dev/null
+expect_halt "外の部品 (HPKE) の 1 ファイルだけの書き換え" mismatch
+resume
+scripts/watch-swap.sh "$ROOT" pubkey >/dev/null
+expect_halt "公開鍵だけのすり替え" pubkey
+resume
+scripts/watch-swap.sh "$ROOT" nolist >/dev/null
+expect_halt "プログラムの一覧を配らない" list_invalid
+resume
+expect_halt "一覧の期限切れ (端末の時計を 400 日進めたと見立てる)" list_invalid --clock-add-days 400
+resume
+
+# --- 6b. 見回りが、つづけて終わらなければ止まる (ユーザーの決定 2026-12-29。終わらなかった見回りは、手で入れる) ---
+incomplete() {
+  [ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $KY_PATROL_TOKEN" -H 'Content-Type: application/json' \
+    -d "{\"shop\":\"$KY_WATCH_SHOP\",\"at\":\"2026-12-29T00:00:00Z\",\"ok\":false,\"incomplete\":true,\"checked\":1,\"list_version\":1,\"findings\":[]}" \
+    "$DESK_URL/patrol")" = 204 ] || fail "机が、終わらなかった見回りを受けなかった"
+}
+incomplete; incomplete
+expect halted false "終わらなかった見回り 2 回で、止まった"
+patrol >/dev/null; incomplete; incomplete
+expect halted false "合った見回りをはさんだのに、つづきを数えた"
+incomplete
+expect halted true "終わらなかった見回りが 3 回つづいたのに、止まっていない"
+[ "$(front_status /)" = 503 ] || fail "終わらない見回りで止めたのに、手前の入口が通している"
+ok "終わらなかった見回り: 2 回では止まらず、合った見回りをはさむと数え直し、3 回つづくと受付が止まった"
+resume
+
+# --- 7. 確かめが飾りでないこと: すり替えた画面を、すり替えていないと取り違えない ---
+out="$(patrol)"
+grep -q '"ok":true' <<<"$out" || fail "元に戻した後の見回りが合わない ($out)"
+
+echo
+echo "机の数: $(state)"
+echo "通しの確認 (拡張を除いた部分) が通った。確認用の秘密鍵と合言葉は消した。"

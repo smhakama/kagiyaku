@@ -4,7 +4,7 @@
 
 - Date: 2026-12-29
 - State: decided (the owner). The drafter put forward the proposals and the owner approved them together (they were not compared and chosen one item at a time)
-- Status of this document: a design under consideration. It has not been reviewed by a human expert. **There is no sample, and it has not been run and verified**
+- Status of this document: a design under consideration. It has not been reviewed by a human expert. **When this was written there was no sample. On 2026-12-29 a sample for the first half of the chain was written (`sample/README.md`, section "第 3 段", Japanese; it has only been run on one version of Firefox)**
 
 The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted to fit condition 1 of Version 2 ([ADR-027](ADR-027-phase2-version2-definition.md)).
 
@@ -22,6 +22,9 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
 9. The following are also counted as reports of an abnormality: a report that arrived at only one of the intakes; an envelope that arrived at the inner side and cannot be opened; the inner signature that should be used once a month being used twice.
 10. The form of redundancy: the intakes are kept separate from each other in location, credentials and operator. The browser extension sends the same report to all the intakes, and if it cannot send, it keeps the report locally and sends it again later.
     Reports carry a number, and duplicates are removed on the inner side. The shop's device sends a test report to each intake regularly. The intakes do not judge the contents; they only limit the volume.
+11. **(Added on 2026-12-29. Decided by the user)** If the patrol of the shop's device fails to finish a set number of times in a row, accepting orders is stopped.
+    "Fails to finish" means that the load of the page does not finish within a set time, or that the body of the page cannot be compared. A patrol that did not finish is not counted as one that matched.
+    The reason: running the sample showed that, in an attack that sends the whole swapped page and never ends the response, the extension cannot get as far as comparing, and no report comes from the customers' devices.
 
 ## Values the shop decides
 
@@ -31,6 +34,7 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
 | How long both the new and the old manifests are accepted | The shop decides |
 | Number of report intakes | Two or more (item 5 of ADR-026) |
 | How many patrol devices, and how many means of stopping accepting orders, to have | The shop decides. With only one, the watch stops if that one is blocked |
+| After how many unfinished patrols in a row accepting orders is stopped, and after how many seconds one patrol is cut off (item 11) | The shop decides (the sample uses 3 times and 15 seconds) |
 
 ## What the reference does not decide (counted as accepted weaknesses)
 
@@ -44,6 +48,8 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
 - While "both the new and the old are accepted" in item 6, an attack that serves the old version is not noticed, even if the old program has a weakness.
 - The notice in item 7 may not reach people who only opened the page, because they leave no order.
 - The report from the in-page check in item 8 is not sent if the whole page is swapped, because its destination arrives together with the page (ADR-026).
-- The wording and presentation of the consent in item 5 are not decided. The sample will show a minimal form.
+- The wording and presentation of the consent in item 5 are not decided. The sample showed a minimal form (2026-12-29. `sample/extension/consent.html`).
+- Because of item 11, accepting orders stops when the shop's page is merely slow, even without a swap (when the state in which the shop's device cannot open the page continues a set number of times). The user accepted this (2026-12-29).
+- Whether the manifest's version has gone back is not checked. If an old manifest that is still within its term is served again, it is not noticed (user, 2026-12-29: not included in the sample either).
 
 Summary document = [design-skeleton.md](design-skeleton.md) §10

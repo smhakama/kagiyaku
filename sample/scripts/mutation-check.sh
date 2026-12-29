@@ -89,6 +89,32 @@ MUTATIONS=(
   "受けなかった封があれば失敗で終わる|cmd/inner/main.go|sed|s/if n == 0 { \/\/ 守り:受けなかった封/if true { \/\/ 守り:受けなかった封/"
   "新しい書きかけは消さない|internal/keyring/keyring.go|if|"
   "捨てた記録の行の終わり|internal/keyring/keyring.go|sed|s/ || !bytes.HasSuffix(line/ || false \&\& !bytes.HasSuffix(line/"
+  "署名を確かめる|internal/watchlist/watchlist.go|if|"
+  "別の店の一覧を通さない|internal/watchlist/watchlist.go|if|"
+  "期限が切れた一覧を通さない|internal/watchlist/watchlist.go|if|"
+  "ハッシュを比べる|internal/watchlist/watchlist.go|if|"
+  "公開鍵を比べる|internal/watchlist/watchlist.go|if|"
+  '種類ごとに署名を分ける|internal/watchlist/watchlist.go|sed|s/signaturePrefix+kind+"..")/signaturePrefix)/'
+  "預かる件数の上限|internal/receiver/receiver.go|if|"
+  "知らせの形|internal/receiver/receiver.go|if|"
+  "受け口の合言葉|internal/receiver/receiver.go|if|"
+  "止める合言葉|internal/front/front.go|if|"
+  "内側の口を入口から通さない|internal/front/front.go|if|"
+  "札が立っていれば通さない|internal/front/front.go|if|"
+  '内側の札を置く|internal/watchdesk/watchdesk.go|sed|s#os.WriteFile(d.cfg.HaltMark, [^;]*); err != nil { // 守り#error(nil); err != nil { // 守り#'
+  "知らせの形と店を確かめる|internal/watchdesk/watchdesk.go|if|"
+  "知らせの重なりを除く|internal/watchdesk/watchdesk.go|if|"
+  "食い違いの見回りで止める|internal/watchdesk/watchdesk.go|if|"
+  "1 回の正しい画面で異常なしとしない|internal/watchdesk/watchdesk.go|sed|s/d.state.CleanCount >= d.cfg.CleanNeeded || /d.state.CleanCount >= 1 || /"
+  "終わらなかった見回りを合った回に数えない|internal/watchdesk/watchdesk.go|if|"
+  "終わらない見回りがつづいたら止める|internal/watchdesk/watchdesk.go|if|"
+  '知らせが来つづけても係に回す|internal/watchdesk/watchdesk.go|sed|s/ || d.state.PendingTotal >= 3\*d.cfg.CleanNeeded {/ {/'
+  '再開で札を消せなければ止め直す|internal/watchdesk/watchdesk.go|sed|s/^\t\td.state.FrontHalted = false$/\t\t_ = 0/'
+  '受け口は決めた件数ずつ返す|internal/receiver/receiver.go|sed|s/end := min(len(s.reports), max(after, 0)+pageSize)/end := len(s.reports)/'
+  "机の合言葉|internal/watchdesk/watchdesk.go|if|"
+  "札があれば封を取りに行かない|cmd/inner/watch.go|if|"
+  "受け口は 2 つ以上|cmd/watchsign/main.go|if|"
+  "受け口は 2 つ以上|cmd/watchdesk/main.go|if|"
   "form の送信を止める|internal/outer/outer.go|sed|s# form-action 'none';##"
 )
 

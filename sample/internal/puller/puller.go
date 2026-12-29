@@ -61,6 +61,12 @@ func NewOuterClient(url, token string) *OuterClient {
 	}}
 }
 
+// PublishWatchKeys は、署名した公開鍵の一覧を外向きのサーバーへ届ける (見守り)。body は watchlist.PubKeyBundle。
+func (c *OuterClient) PublishWatchKeys(ctx context.Context, bundle any) error {
+	_, err := c.call(ctx, http.MethodPut, "/inner/watch/pubkeys", bundle, http.StatusNoContent)
+	return err
+}
+
 // PendingOrder は、外向きのサーバーが預かっている封 1 件。
 type PendingOrder struct {
 	OrderID  string             `json:"order_id"`

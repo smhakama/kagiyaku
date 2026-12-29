@@ -31,6 +31,7 @@ const usage = `使い方: inner <命令>
   open          1 件の封を開く  -order ID -actor 名前 -role 係 -reason 理由 -ref 突き合わせる値
   ship          発送のために 1 件の封を開き、発送の月の鍵で封をし直す  (引数は open と同じ)
   status        注文の状態を外向きのサーバーへ返す  -order ID -status shipped
+  watch-key     見守りの、内側の署名の鍵を作り、公開鍵を表示する (KY_WATCH_SHOP を使う店だけ)
   drop-keys     捨ててよい鍵を調べて表示する。鍵は捨てない  [-days 90]
                 -yes -days 日数 を付けると、捨ててよい鍵を捨てる。戻せない (-yes には日数の明示が要る)
                 (調べるときに、rotate と pull と同じことも行う)
@@ -88,15 +89,19 @@ func rotate(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	name, err := keydrop.Rotate(ctx, ring, outerClient())
+	client := outerClient()
+	name, err := keydrop.Rotate(ctx, ring, client)
 	if err != nil {
 		return err
 	}
 	fmt.Printf("公開鍵を届けた: %s\n", name)
-	return nil
+	return publishWatch(ctx, ring, client)
 }
 
 func pull(ctx context.Context) error {
+	if err := checkNotHalted(); err != nil {
+		return err
+	}
 	store, err := openStore()
 	if err != nil {
 		return err
@@ -206,6 +211,10 @@ func dropKeys(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	// 鍵を捨てる調べは、封を取りに行く。受付を止めている間は、行わない。
+	if err := checkNotHalted(); err != nil {
+		return err
+	}
 	ring, err := openRing()
 	if err != nil {
 		return err
@@ -288,6 +297,8 @@ func run(args []string) error {
 		return openOne(ctx, "ship", args[1:], true)
 	case "status":
 		return setStatus(ctx, args[1:])
+	case "watch-key":
+		return watchKey()
 	case "drop-keys":
 		return dropKeys(ctx, args[1:])
 	default:
