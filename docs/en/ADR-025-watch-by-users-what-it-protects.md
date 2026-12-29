@@ -22,7 +22,7 @@ The purpose ([ADR-001](../decisions/ADR-001-purpose-public-design-reference.md))
 4. **State what it protects as follows.**
    What this mechanism protects against is **the names, addresses and contacts of people who use the screen from now on being stolen before they are sealed**.
    What is already in custody is protected by the seal; the watch aims to shorten the "time that cannot be protected", from the swap until it is noticed and stopped.
-5. **Write the range of protection and the range of loss as in the tables below.** Do not write "cannot be stolen", "always noticed" or "protects everyone".
+5. **Write the range of protection and the range of loss as in the tables below.** Do not write "is not stolen", "is always noticed" or "protects everyone".
 
 ## Range of protection
 

@@ -124,7 +124,8 @@ MUTATIONS=(
   "受け口は 2 つ以上|cmd/watchdesk/main.go|if|"
   "机の受け口は別々のもの|cmd/watchdesk/main.go|if|"
   "止めている間は、手前の入口を止め直す|internal/watchdesk/watchdesk.go|if|"
-  "鍵を捨てる調べでも一覧を先に届ける|cmd/inner/main.go|sed|s/if err := publishWatch(ctx, ring, outerClient()); err != nil { \/\/ 守り:鍵を捨てる/if err := error(nil); err != nil { \/\/ 守り:鍵を捨てる/"
+  "鍵を捨てる調べでも一覧を先に届ける|cmd/inner/main.go|sed|s/watchErr := publishWatch(ctx, ring, outerClient()) \/\/ 守り:鍵を捨てる/watchErr := error(nil) \/\/ 守り:鍵を捨てる/"
+  "一覧を届けられなかったことを失敗として知らせる|cmd/inner/main.go|sed|s/return errors.Join(err, refused(report.Pulled), watchErr) \/\/ 守り:一覧を/return errors.Join(err, refused(report.Pulled)) \/\/ 守り:一覧を/"
   "form の送信を止める|internal/outer/outer.go|sed|s# form-action 'none';##"
 )
 

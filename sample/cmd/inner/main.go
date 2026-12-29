@@ -236,15 +236,18 @@ func dropKeys(ctx context.Context, args []string) error {
 	// (月が替わって最初の命令がこれだと、新しい公開鍵だけが配られ、誤って受付が止まる。2026-12-29 の点検)。
 	// 保管場所の目印は、今月の鍵を作る (publishWatch の中) より前に置く (keydrop.Check と同じ決まり)。誤りは、Check が知らせる。
 	_, _ = store.Since(ring.Now())
-	if err := publishWatch(ctx, ring, outerClient()); err != nil { // 守り:鍵を捨てる調べでも一覧を先に届ける
-		return err
+	// 一覧を届けられなくても、鍵を捨てる調べは止めない (発送用の鍵を、期限で捨てることを、一覧の失敗で止めさせないため)。
+	// 失敗は、最後に知らせる。そのときは、新しい公開鍵だけが配られて、受付が止まることがある。
+	watchErr := publishWatch(ctx, ring, outerClient()) // 守り:鍵を捨てる調べでも一覧を先に届ける
+	if watchErr != nil {
+		watchErr = fmt.Errorf("公開鍵の一覧を届けられなかった: %w", watchErr)
 	}
 	report, err := keydrop.Check(ctx, ring, outerClient(), store, days)
 	// 調べるときにも封を取り込む。差し替えの兆しなどを、pull と同じ形で出す。
 	printPullResult(report.Pulled)
 	if err != nil {
 		// 途中で止まっても、確かめられなかったことと、受けなかった封は、知らせる。
-		return errors.Join(err, report.Unsure, refused(report.Pulled))
+		return errors.Join(err, report.Unsure, refused(report.Pulled), watchErr)
 	}
 	for _, d := range report.Decisions {
 		label := "残す"
@@ -258,7 +261,7 @@ func dropKeys(ctx context.Context, args []string) error {
 	}
 	err = finishDrop(os.Stdout, yes, report.Unsure, func() ([]string, error) { return keydrop.Apply(ring, report.Decisions) })
 	// 調べるときの取り込みで受けなかった封も、pull と同じに、失敗として知らせる。
-	return errors.Join(err, refused(report.Pulled))
+	return errors.Join(err, refused(report.Pulled), watchErr) // 守り:一覧を届けられなかったことを失敗として知らせる
 }
 
 // finishDrop は、-yes のときだけ鍵を捨て、結果を出す。

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -156,6 +157,27 @@ func TestDropKeysPublishesPubKeyListThatMatchesServedKey(t *testing.T) {
 	}
 	if err := list.Check(served.KeyID, envelope.PurposeShipping, served.PublicKey); err != nil {
 		t.Fatalf("配っている公開鍵が、一覧と合わない: %v", err)
+	}
+}
+
+// 2026-12-29 の 3 回目の点検 (C1): 一覧を届けられなくても、鍵を捨てる調べは最後まで進み、失敗として終わる
+// (一覧の失敗で、発送用の鍵を捨てる処理まで止めない)。
+func TestDropKeysGoesOnAndFailsWhenWatchListCannotBePublished(t *testing.T) {
+	useOuter(t)
+	if err := pull(context.Background()); err != nil { // 封の保管場所を用意する
+		t.Fatal(err)
+	}
+	t.Setenv("KY_WATCH_SHOP", watchTestShop) // 見守りは有効だが、署名の鍵と書き付けが無い
+	if code, _ := getOuter(t, "/api/pubkey"); code == http.StatusOK {
+		t.Fatal("前提: まだ公開鍵は届いていないはず")
+	}
+	err := dropKeys(context.Background(), nil)
+	if err == nil || !strings.Contains(err.Error(), "公開鍵の一覧を届けられなかった") {
+		t.Fatalf("一覧を届けられなかったのに、失敗として知らせない: %v", err)
+	}
+	// 調べ (今月の鍵への切り替え) まで進んでいる。
+	if code, _ := getOuter(t, "/api/pubkey"); code != http.StatusOK {
+		t.Fatalf("鍵を捨てる調べが、一覧の失敗で止まった: %d", code)
 	}
 }
 

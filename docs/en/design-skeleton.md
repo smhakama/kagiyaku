@@ -274,7 +274,7 @@ Items 31–40 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026, ADR
 32. **If only people without the browser extension are targeted, it is missed. A device with the browser extension is expected to be recognisable by the server** (the review of 2026-12-29; not confirmed by running it).
     Each time a page is opened, the browser extension fetches the manifests from the shop's server before the scripts are requested. On a device without the browser extension, the order is the reverse.
     Whoever has taken the outward-facing server can use this order as a clue and return the fake only to people without the browser extension. The patrol by the shop's devices also uses the browser extension, so it is recognised in the same way.
-    A targeted attack is a move the attacker can choose. It is not reproduced on the shop's devices, so it does not stop until a staff member judges it. There is no upper limit on how long it continues.
+    A targeted attack is a move the attacker can choose. It is not reproduced on the shop's devices. If the fake never reaches a person with the browser extension, no report goes out either, so it is not even passed to staff, and it does not stop. There is no upper limit on how long it continues.
     Fetching the manifests ahead of time, or from somewhere other than the shop's server, is not decided (a candidate for Phase 3. ADR-027).
 33. **Who holds the common browser extension and the shop registry is not decided.** The patrol by the shop's devices also needs the browser extension. While the common browser extension does not exist, the shop has to prepare a comparing tool for its own devices, and the only means of noticing a wholesale swap is that patrol.
     If the shop's devices are recognised and served only the correct page, it does not work. If the whole page is replaced, the in-page check is removed along with it.
@@ -313,6 +313,10 @@ Items 31–40 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026, ADR
     **A third party can make accepting orders stop without taking the outward-facing server.** It is enough to make the shop's page heavy so that the patrol does not finish the set number of times in a row. In the sample, it also stops when a single error page hits the patrol. Resuming needs a person's action.
     **The in-page check against a swap of the public key alone does not work against someone who can delete its configuration.** In the sample, the public key and the check's configuration are in the same store, and the check can be removed with the same permission as replacing the public key.
     If the credential between the shop's device and the desk is taken, it can be used not only to stop the shop with false patrols but also to insert matching patrols so that it is not stopped.
+    Found in the second and third reviews (`docs/research/review-round2-20261229.md`, Japanese):
+    **The "file name" carried in a report is, for a path that is not in the manifest, the very path the person opened.** In a shop that puts numbers or tokens in paths, these reach the intakes (the query string is not carried). "The history of pages viewed is not sent" in §10.3 does not hold in this case.
+    In the sample, the credential for stopping and the credential for resuming are not separated. While the monthly key is being switched, there is a time in which the public key and the public-key manifest do not match, and accepting orders may stop by mistake (carrying both the old and the new in the manifest is not decided).
+    While accepting orders is stopped, the sample does not run the key-discarding check either (shipping keys whose term has come also remain until resuming).
 
 ## 8. Provisional decisions and remaining points
 
