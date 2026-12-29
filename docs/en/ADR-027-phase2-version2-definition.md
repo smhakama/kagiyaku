@@ -22,7 +22,7 @@ The purpose ([ADR-001](../decisions/ADR-001-purpose-public-design-reference.md))
 |---|---|
 | 1 | Nothing is left undecided in the design of the watch. Each of the "proposals for details" in ADR-026 has been sorted into one of: a decision; a value the shop decides; an accepted weakness; not decided by the reference. A point for which it was decided "this design does not decide it" counts as an accepted weakness (the same as condition 1 of ADR-019) |
 | 2 | The sample runs end to end. Swap → notice → report → re-check → stop accepting orders is run through once. It is also checked that it does not stop when nothing has been swapped |
-| 3 | It has been reviewed. A review from the attacker's point of view and an end-to-end review of the documents are run, and the findings are fixed. The way of stopping is the same as condition 4 of ADR-019 |
+| 3 | It has been reviewed. A review from the attacker's point of view and an end-to-end review of the documents are run, and the findings are fixed. The rule for when to stop repeating the reviews is the same as in condition 4 of ADR-019 |
 | 4 | It does not say too much. The range of protection and loss, and "what may be written and what is not written" (ADR-025), are aligned across the README, the design skeleton and the description of the sample |
 | 5 | The English version is aligned with the Japanese version |
 

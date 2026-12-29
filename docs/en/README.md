@@ -23,4 +23,4 @@ In `docs/en/`:
 
 ## Japanese only
 
-The other documents exist only in Japanese: ADR-001 to ADR-024 (`docs/decisions/`), the research notes (`docs/research/`), `sample/README.md` and `PROGRESS.md`.
+The other documents exist only in Japanese: ADR-001 to ADR-024 (`docs/decisions/`), the research notes (`docs/research/`), the index (`docs/current/INDEX.md`), `sample/README.md` and `PROGRESS.md`.

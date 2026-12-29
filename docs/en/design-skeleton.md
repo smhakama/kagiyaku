@@ -289,22 +289,23 @@ Items 31–40 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026, ADR
     False reports are not only made up and sent. If a third party's page merely makes the browser load something from the shop's address that is not in the manifest, a real-looking report is expected to go out from the device of a person with the browser extension (the sample's browser extension does not look at which page a request came from).
     That person's page becomes "stopped", and it is not reproduced on the shop's devices. This has the same shape as a targeted attack, so the staff cannot tell them apart.
 38. **What the reference does not decide, and what is not verified** (ADR-028). Not decided by the reference: the number of days of the shop registry's waiting time, and whether the route that distributes the registry is made redundant;
-    whether a public log is added; what remains once the browsers' standard mechanism becomes usable; the wording and presentation of consent.
+    whether a public log is added; what remains once the browsers' standard mechanism becomes usable; the wording and presentation of consent; whether the common browser extension is newly made or built on an existing one (ADR-026).
     What "in front of the server" is, for stopping accepting orders, depends on the shop's set-up. If the mechanism in front is taken, it cannot be stopped.
+    If a route that reaches the outward-facing server without passing through the front is open, the page keeps being served from there after the stop. The design assumes that such a route is closed (the sample does not close it).
 39. **Weaknesses found by running the sample** (2026-12-29. Details are under "弱い所 (第 3 段)" in `sample/README.md`, Japanese).
     The browser extension does not pass the contents to the page until the response ends. In an attack that sends the whole swapped page and never ends the response, no report comes from the customers' devices
     (on the page of a person without the extension, the swapped contents run). The only means of stopping is that the patrol of the shop's device fails to finish a set number of times in a row (§10.3).
     Because of this rule, accepting orders also stops when the shop's page is merely slow.
     A response that the server side cut off partway is reported as a mismatch. When a user's connection drops partway, this may become a false report (not verified).
     A style sheet served in a form that may be kept locally is sometimes not visible to the extension (seen on Firefox). The files of the page are assumed to be served in a form that is not kept locally.
-    Whether the manifest's version has gone back is not checked. If an old manifest that is still within its term is served again, it is not noticed (user, 2026-12-29: not included).
+    Whether the manifest's version has gone back is not checked. If an old manifest that is still within its term is served again, it is not noticed (the owner, 2026-12-29: not included).
     The absence of patrols is not itself treated as an abnormality. The page that the front returns while stopped is not in the manifest, so the extension treats it as a mismatch.
     While both the new and the old manifests are accepted, an attack that serves the old version is not noticed. People who only opened the page during the swap may not receive the notice.
     The program check of the in-page check misses a swap when the correct file is returned only to the second fetch (seen in the sample). What it can notice is a mistake in the shop's own update and a partial rewrite that leaves the check untouched.
     In a shop that does not let people order when the check cannot be completed, orders can be stopped merely by not serving the manifest. The report from the in-page check is sent without asking for consent (ADR-028 item 8).
     Whether the watch deters attacks before they happen has not been backed up by research.
     How reliably the browser extension can read the program that arrived, and whether it can be used on smartphones, are not verified.
-40. **Weaknesses found in the review** (2026-12-29. `docs/research/review-attacker-view-20261229.md`, Japanese. The review only read the documents and the code; items marked (inferred) were not confirmed by running them).
+40. **Weaknesses found in the review** (2026-12-29. `docs/research/review-attacker-view-20261229.md`, Japanese. All of them come from a review by reading only, and were not confirmed by running anything. Items marked (inferred) are those that cannot be stated for certain even from the sample's code).
     **An attack that never ends the response can be continued without stopping accepting orders, by letting one patrol match in between.** This is because unfinished patrols are counted "in a row". In this form, the expected maximum loss in §10.4 does not hold.
     **Response headers are not compared.** The manifest holds only a hash per file. If the correct body is returned with a header that moves the page to another address, both the browser extension and the patrol are expected to let it through (inferred).
     **The swapped page is expected to remain on customers' devices after accepting orders is stopped, and after it is resumed** (inferred). This is the case where whoever took the server serves it in a form that may be kept locally, or installs a Service Worker.
@@ -316,7 +317,7 @@ Items 31–40 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026, ADR
 ## 8. Provisional decisions and remaining points
 
 1. **Points left as provisional decisions.** That the retention duty does not extend to the shipping address has not been verified. It is left as a provisional decision, and opinions received after publication will be considered (the owner, 2026-12-26, ADR-012).
-2. **A mechanism for noticing a swap of the page and the public keys.** It was not put into Version 1 ([ADR-019](../decisions/ADR-019-phase1-version1-definition.md)). The direction was decided in Phase 2 and written in §10 (ADR-025, ADR-026). There is a sample for the chain and for the in-page check, and undecided places remain (§7 items 38 and 39).
+2. **A mechanism for noticing a swap of the page and the public keys.** It was not put into Version 1 ([ADR-019](../decisions/ADR-019-phase1-version1-definition.md)). The direction was decided in Phase 2 and written in §10 (ADR-025, ADR-026). There is a sample for the chain and for the in-page check, and undecided places remain (§7 items 32, 33, 35, 36 and 38).
 3. **A mechanism for the person to see the opening record of their own orders.** Not made in Version 1 (ADR-020).
 4. **Points placed out of scope** (ADR-023): the form of a membership site (it is only stated that it becomes the EC form minus shipping and order records), and how to choose the cryptographic components used in a real system.
 5. **Points not verified** (ADR-023): the legal treatment when encrypted data leaks (whether a report is required);
@@ -380,6 +381,7 @@ The details were decided in [ADR-028](ADR-028-watch-details-sorted.md) (the draf
 
 This table is for the case where only the outward-facing server is taken. The data read by the outward-facing server (D) cannot be protected in any case.
 What may be written goes only as far as "it aims to hold the number of people whose data is stolen to those who used the page before it is noticed and stopped". Do not write "is not stolen", "is always noticed" or "protects everyone".
+Found in the review of 2026-12-29: "until accepting orders is stopped" in the table above is expected not to be the end of the loss. The swapped page may remain on customers' devices after the stop and after resuming (§7 item 40; inferred). When the form that never ends the response is continued, and when the shop's devices are recognised, it does not stop (§7 items 32 and 40).
 
 ### 10.2 What appears
 
@@ -387,14 +389,14 @@ What may be written goes only as far as "it aims to hold the number of people wh
 |---|---|---|
 | Signed manifest (program) | For each file that makes up the page: hash, version, date and time, expiry | The shop. A person signs after checking the update. The key is kept in a place that is not normally connected |
 | Signed manifest (public keys) | The public keys for sealing (which month, which purpose, which key, expiry) | The shop's inner program signs when it creates the keys. This signing key is authorised in advance by the person's key, with an expiry |
-| In-page check | On the devices of all customers, compares what arrived with the manifest | The shop (distributed together with the page) |
+| In-page check | On the devices of all customers, compares the program fetched again, and the public key used for sealing, with the manifest | The shop (distributed together with the page) |
 | Browser extension | On the devices of customers who volunteer to become watchers, and of the shop's staff, compares what arrived with the manifest. One extension common to many shops | Not decided. The conditions are in ADR-026 |
 | Shop registry | The participating shops (domains), each shop's root public key, and the destinations of its report intakes. It is not a roster of customers | Not decided. The conditions are in ADR-026 |
 | Report intake | Keeps the reports of mismatches. Its location and credentials are separate from the outward-facing server. Two or more | Whether the shop sets it up itself or leaves it to an outside party is not decided. The conditions are in ADR-026 |
 | Shop's devices | Open the page at a set interval (patrol). Re-check when a report is received | The shop |
 
 The inner signing key is not given to the opener. It is kept in a place under the same conditions as the keys that open envelopes (§5.4, ADR-016).
-What one shop can adopt by itself is: the manifest and signatures, the in-page check, the shop's devices, the intakes, and the flow for stopping accepting orders. The browser extension and the registry need a party outside the shop (§7 item 33).
+What one shop can adopt by itself is: the manifest and signatures, the in-page check, the intakes, and the flow for stopping accepting orders. The browser extension and the registry need a party outside the shop. The patrol by the shop's devices also needs the browser extension (§7 item 33).
 While the browser extension and the registry do not exist, what reaches the intakes is only the reports from the in-page check and the test reports from the shop's devices.
 The in-page check also, when it finds a mismatch, tells the person and sends a report to the intakes. Its destination arrives together with the page, so if the whole page is swapped, the report is not sent.
 The in-page check cannot read the program that arrived and is running. It fetches the files in the manifest again and compares them, so it misses a swap when the correct file is returned only to the second fetch (§7 item 39).
@@ -429,19 +431,20 @@ Details (ADR-028):
 - Resuming is not automatic. A person decides after the outward-facing server has been rebuilt, the shipping public keys have been replaced, and agreement with the manifest has been confirmed.
 - People who used the page during the swap are informed. The range is taken to be from the time of the last patrol that "matched" to the time of the stop.
 - A report that arrived at only one of the intakes, an order whose envelope cannot be opened, and the inner signature that should be used once a month being used twice are also counted as reports of an anomaly.
-- If the patrol of the shop's device fails to finish a set number of times in a row (the load does not finish, or the body of the page cannot be compared), accepting orders is stopped (user, 2026-12-29. Item 11 of ADR-028). A patrol that did not finish is not counted as one that matched.
-- Changes to the shop registry (registration, key replacement, revocation) take effect after a waiting time, and the history is published (item 4 of ADR-026).
+- If the patrol of the shop's device fails to finish a set number of times in a row (the load does not finish, or the body of the page cannot be compared), accepting orders is stopped (the owner, 2026-12-29. Item 11 of ADR-028). A patrol that did not finish is not counted as one that matched.
+- Changes to the shop registry (registration, key replacement, cancellation of a registration) take effect after a waiting time, and the history is published (item 4 of ADR-026).
 
 ### 10.4 Values the shop decides
 
 | Item | Default of the reference design |
 |---|---|
-| Patrol interval of the shop's devices | The shop decides. The maximum loss in an attack on everyone is expected to be roughly "the number of people who use the page in one hour × (the patrol interval + the re-check time + the time until stopping)". If the form that never ends the response is continued with matching patrols in between, this expectation does not hold (§7 item 40) |
+| Patrol interval of the shop's devices | The shop decides. The maximum loss in an attack on everyone is expected to be roughly "the number of people who use the page in one hour × (the patrol interval + the re-check time + the time until stopping)". If the form that never ends the response is continued with matching patrols in between, this expectation does not hold (§7 item 40). It also does not hold when the shop's devices are recognised, nor for a targeted attack (§7 item 32) |
 | Number of report intakes | Two or more (redundancy is required. Item 5 of ADR-026) |
 | How long both the new and the old manifests are accepted | The shop decides |
 | How many patrol devices, and how many means of stopping accepting orders, to have | The shop decides. With only one, the watch stops if that one is blocked |
 | After how many unfinished patrols in a row accepting orders is stopped, and after how many seconds one patrol is cut off | The shop decides (the sample uses 3 times and 15 seconds). If small, it stops easily when the shop's page is merely slow. If large, an attack that never ends the response lasts longer |
 | Whether to let the person order when the in-page check cannot be completed | The shop decides (the sample does not let them order) |
+| After how many matching patrols in a row following a report it is treated as "not reproduced" and passed to staff; the interval of the test reports from the shop's devices | The shop decides (the sample uses 3 times; test reports are not in the sample). The drafter's proposal; not confirmed with the owner |
 | The length of the term of the manifests and of the endorsement that approves the inner key | The shop decides (the sample uses 30 days for the program manifest and 60 days for the endorsement). Because a means of revoking is not decided, this is the upper limit on how long it continues after a key is taken |
 
 The weaknesses are in §7 items 31–40.

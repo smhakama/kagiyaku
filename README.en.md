@@ -18,7 +18,7 @@ and aims to publish it as documents and a small sample that other developers can
 Rather than keeping every intrusion out, the aim is to **reduce the amount that can be taken at one time, make it so that nothing can be taken without staying, and notice early**.
 Version 1 has no mechanism for noticing a swap of the screen's program. In Phase 2, we have started writing the design of a watch by users' devices
 (`docs/en/design-skeleton.md` §10, `docs/en/ADR-025-watch-by-users-what-it-protects.md` and `docs/en/ADR-026-watch-mechanism.md`).
-**It is a design under consideration. There is a sample for the chain (swap → notice → report → re-check → stop accepting orders) and for the in-page check, and it has only been run on one version of Firefox, by automated operation (`sample/README.md`, section "第 3 段", Japanese). The in-page check misses the case where the whole page is replaced and the case where the correct file is returned only when it fetches again (a device with the extension noticed both). "Notice early" has not been achieved. The review of 2026-12-29 found weaknesses, among them that a device with the extension is expected to be recognisable by the server (`docs/en/design-skeleton.md` §7 items 32 and 40).** The outlook on how we proceed is in `ROADMAP.en.md`.
+**It is a design under consideration. There is a sample for the chain (swap → notice → report → re-check → stop accepting orders) and for the in-page check, and it has only been run on one version of Firefox, by automated operation (`sample/README.md`, section "第 3 段", Japanese). The in-page check misses the case where the whole page is replaced and the case where the correct file is returned only when it fetches again (a device with the extension noticed both). "Notice early" has not been achieved. What is protected and how much is lost are in `docs/en/design-skeleton.md` §10.1. The data of people who used the page before it is noticed cannot be protected. The review of 2026-12-29 found weaknesses, among them that a device with the extension is expected to be recognisable by the server (`docs/en/design-skeleton.md` §7 items 32 and 40).** The outlook on how we proceed is in `ROADMAP.en.md`.
 
 ## The wall this project faces
 
@@ -36,7 +36,7 @@ The detailed points are in `docs/research/first-discussion-20261225.md`.
 
 ## The current stage
 
-- **There is a design skeleton and a small sample.** The sample makes only these work: the flow of one order, the flow of discarding a delivery key whose term has come, and the Phase 2 watch chain (using a Firefox extension and an in-page check).
+- **There is a design skeleton and a small sample.** The sample makes only these work: the flow of one order, the flow of discarding a shipping key whose term has come, and the Phase 2 watch chain (using a Firefox extension and an in-page check).
   The sample is in `sample/` (explained in `sample/README.md`).
 - **It is a design under consideration and has not been reviewed by a human expert.** Do not use it as it is in a production system.
 - **There are points that are not verified.** The combinations of device and browser in which the person's key can be derived from a passkey have not been verified on real devices.
@@ -56,9 +56,9 @@ The detailed points are in `docs/research/first-discussion-20261225.md`.
 ## Reading order
 
 1. Read the design skeleton in `docs/en/design-skeleton.md`. The scope of protection is §1, the undecided places and the accepted weaknesses are §7, and the provisional decisions and unverified points are §8
-2. In `sample/README.md`, see what works in the sample, what was verified, and what is weak
-3. In `docs/current/INDEX.md`, look for the reasons for decisions (ADRs) and the research documents
-4. `PROGRESS.md` is the record of how the work is progressing. The outlook from here is `ROADMAP.en.md`
+2. In `sample/README.md` (Japanese), see what works in the sample, what was verified, and what is weak
+3. In `docs/current/INDEX.md` (Japanese), look for the reasons for decisions (ADRs) and the research documents
+4. `PROGRESS.md` (Japanese) is the record of how the work is progressing. The outlook from here is `ROADMAP.en.md`
 5. The literature and sites referred to in Phase 2 are in `docs/en/references-phase2.md`
 
 In the documents, "the owner" (ユーザー) means the owner of this project, the person who decides. "The drafter" (文書を起こした側) means the AI assistant (Claude) that made proposals at the owner's direction and wrote the documents and the sample code.

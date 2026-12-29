@@ -89,7 +89,7 @@ Found in the review of 2026-12-29: this upper limit also does not hold when the 
 ## Accepted weaknesses
 
 - The data of the people who used the screen before it was noticed cannot be protected. It is a mechanism for noticing, not a mechanism for stopping theft.
-- If only people who have not installed the browser extension are targeted, it may be missed (the same as the weakness written in ADR-014).
+- If only people who have not installed the browser extension are targeted, it is missed (the same as the weakness written in ADR-014). A device with the browser extension is expected to be recognisable by the server, and a targeted attack is a move the attacker can choose (corrected after the review of 2026-12-29; it used to say "it may be missed". Design skeleton §7 item 32).
 - Whether the watch holds attacks down before they happen: we have not looked for supporting evidence. We write it only as "the aim".
 - The parts of the watch (the browser extension, the registry, the report intakes, the signing keys) become new targets. The weaknesses are written in ADR-026 and in §7 of the design skeleton.
 - **Even with the design written, "notice early" is not filled in.** The means of noticing a wholesale swap leans on the common browser extension and the shop registry.

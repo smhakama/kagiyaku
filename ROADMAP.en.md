@@ -24,9 +24,9 @@ The idea is "the chōkai (neighbourhood association) watch". The devices of one 
 | 1 | Hold the discussion and decide the direction | Done (2026-12-29. `docs/en/ADR-025-watch-by-users-what-it-protects.md` and `docs/en/ADR-026-watch-mechanism.md`) |
 | 2 | Write the design into the design skeleton | The first version is written (`docs/en/design-skeleton.md` §10) |
 | 3 | Decide the finishing line of Phase 2. Confirm the unconfirmed places | Done (2026-12-29). The finishing line is in `docs/en/ADR-027-phase2-version2-definition.md`, the details in `docs/en/ADR-028-watch-details-sorted.md`. No majority vote is used, and P2P is postponed |
-| 4 | Inspect the design (through the attacker's eyes; inconsistencies between documents) | To come |
+| 4 | Inspect the design (through the attacker's eyes; inconsistencies between documents) | Run twice each, and the findings were corrected (2026-12-29. The review records under `docs/research/`, Japanese). Whether condition 3 is met has not been judged |
 | 5 | Decide the scope and procedure of the sample | Decided (2026-12-29). It is split into a first half (the chain) and a second half (the in-page check) |
-| 6 | Write the sample, run it and verify | The first half and the second half are written and were run on one version of Firefox (2026-12-29. `sample/README.md`, section "第 3 段", Japanese). Condition 2 (the sample runs end to end) is regarded as met (the user, 2026-12-29) |
+| 6 | Write the sample, run it and verify | The first half and the second half are written and were run on one version of Firefox (2026-12-29. `sample/README.md`, section "第 3 段", Japanese). Condition 2 (the sample runs end to end) is regarded as met (the owner, 2026-12-29) |
 | 7 | When the five conditions are met, release Version 2 (tag `v2.0.0`) | To come |
 
 Main points of the Phase 2 design:
@@ -46,9 +46,9 @@ What the reference does not decide: who builds and distributes the common browse
 
 - Decided (2026-12-29): no majority vote is used. A form in which users' devices compare what they saw directly with each other (P2P) is postponed.
 - Decided (2026-12-29): a form in which shops patrol each other is postponed (ADR-027). Mechanisms that judge by voting or reputation, and a watch over the whole Web, are excluded.
-- Found in the review and postponed (2026-12-29): a form in which the browser extension fetches the manifests ahead of time, or from somewhere other than the shop's server (to make devices with the browser extension harder to recognise). A means of revoking signatures.
+- Found in the review and postponed (2026-12-29): a form in which the browser extension fetches the manifests ahead of time, or from somewhere other than the shop's server (to make devices with the browser extension harder to recognise). A means of revoking signatures. How unfinished patrols are counted. The handling of response headers. A measure to clear what remains on customers' devices when resuming. The browser extension looking at which page a request came from (ADR-027).
 
-## Other candidates for Phase 2
+## Candidates for Phase 3
 
-They are listed under "What is not included in Version 1" in `docs/decisions/ADR-019-phase1-version1-definition.md` (Japanese): a review by an outside expert, dealing with the places written as "not decided", and others.
+They are listed under "What is not included in Version 2" in `docs/en/ADR-027-phase2-version2-definition.md`: a review by an outside expert, dealing with the places written as "not decided" (those items of "What is not included in Version 1" in ADR-019 that are not the watch), and others.
 Which of them is taken up, and when, is not decided. What is not verified is listed under "What is not verified" in `sample/README.md` (Japanese).
