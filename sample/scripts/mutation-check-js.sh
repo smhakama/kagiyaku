@@ -22,6 +22,7 @@ MUTATIONS=(
   '一覧が無ければ止める側に倒す|extension/lib/inspect.mjs|s/if (!lists.programs) return finding("list_invalid", path, hash, lists);/if (!lists.programs) return null;/'
   '公開鍵の一覧が無ければ止める側に倒す|extension/lib/inspect.mjs|s/if (!lists.pubkeys) return finding("list_invalid", path, hash, lists);/if (!lists.pubkeys) return null;/'
   '問い合わせ付きの道|extension/lib/inspect.mjs|s/const path = u.pathname + u.search;/const path = u.pathname;/'
+  '知らせに問い合わせの文字列を載せない|extension/lib/inspect.mjs|s/const name = found.path.split("?")\[0\];/const name = found.path;/'
   '確かめられない一覧を使わない|extension/lib/inspect.mjs|s/lists.programsError = e instanceof WatchError ? e.code : "missing";/lists.programs = { version: 1, files: {} };/'
   'タブの中の要求は自分の要求として通さない|extension/lib/inspect.mjs|s/if (details.tabId !== -1) return false;//'
   '種類を道より先に見る|extension/lib/inspect.mjs|s/if (PROGRAM_TYPES.has(type)) return "program"; \/\/ 守り:種類を道より先に見る/const u0 = new URL(url); if (u0.pathname === PUBKEY_PATH) return "pubkey"; if (PROGRAM_TYPES.has(type)) return "program";/'

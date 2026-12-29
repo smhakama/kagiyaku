@@ -178,6 +178,17 @@ test("newReport: 決めた項目だけを載せ、番号は毎回変わる", () 
   assert.equal(newReport(shop, { ...found, path: "/日本語" }, now).path, "");
 });
 
+// 2026-12-29 の点検 (A8): 問い合わせの文字列つきで開いた画面の道を、丸ごと送っていた。
+test("newReport: 問い合わせの文字列 (? より後ろ) は、知らせに載せない", () => {
+  const found = { kind: "not_listed", path: "/?token=abc123&order=42", sha256: "0".repeat(64), list_version: 3 };
+  const report = newReport(shop, found, now);
+  assert.equal(report.path, "/");
+  assert.ok(!JSON.stringify(report).includes("abc123"));
+  assert.equal(newReport(shop, { ...found, path: "/app.js?v=2" }, now).path, "/app.js");
+  // 長さは、? より前で見る。
+  assert.equal(newReport(shop, { ...found, path: "/a?" + "x".repeat(400) }, now).path, "/a");
+});
+
 // Firefox で見た形: 利用者がやめた読み込みは NS_BINDING_ABORTED、サーバーが途中で切ると NS_ERROR_NET_PARTIAL_TRANSFER。
 test("afterWithheld: 利用者がやめた読み込みは知らせず、サーバーが途中で切った中身は食い違いにする", () => {
   assert.equal(afterWithheld({ kind: "completed" }, false), "report");

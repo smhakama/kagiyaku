@@ -105,6 +105,8 @@ export async function inspect(lists, type, url, body) {
 export function newReport(shop, found, now) {
   const id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
   // 道が長すぎるか、受け口が受けない文字を含むときは、道を載せない (知らせそのものを落とさないため)。
-  const path = /^\/[\x21-\x7e]{0,300}$/.test(found.path) ? found.path : "";
+  // 問い合わせの文字列 (? より後ろ) は、載せない。開いたリンクの中身 (番号や合言葉のことがある) を、受け口へ送らないためである。
+  const name = found.path.split("?")[0]; // 守り:知らせに問い合わせの文字列を載せない
+  const path = /^\/[\x21-\x7e]{0,300}$/.test(name) ? name : "";
   return { id, shop, kind: found.kind, path, sha256: found.sha256, list_version: found.list_version, at: new Date(now).toISOString() };
 }
