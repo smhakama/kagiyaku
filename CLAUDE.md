@@ -13,7 +13,8 @@
 判断の理由 = `docs/decisions/ADR-001-purpose-public-design-reference.md`
 
 **終わり (フェイズ 1 = バージョン 1)** = `docs/decisions/ADR-019-phase1-version1-definition.md`。
-条件の外に設計と見本を広げない。広げたくなったら、フェイズ 2 の候補に書いて、ユーザーに聞く。
+**終わり (フェイズ 2 = バージョン 2)** = `docs/decisions/ADR-027-phase2-version2-definition.md`。
+条件の外に設計と見本を広げない。広げたくなったら、次のフェイズの候補に書いて、ユーザーに聞く。
 
 ## 決まり
 

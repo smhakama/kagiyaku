@@ -66,7 +66,9 @@ The rest of the second point (postponing patrols between shops; not including vo
 - **The line of the scope.** A form in which users' devices compare directly with each other (P2P) and a form in which shops patrol each other are postponed. Voting and reputation mechanisms, and a watch over the whole Web, are excluded.
 - The tables of the range of protection and the range of loss were put into words by the drafter at the owner's request.
 
-## The scope and finishing line of Phase 2 (not decided yet)
+## The scope and finishing line of Phase 2
+
+**2026-12-29: the finishing line was decided in [ADR-027](ADR-027-phase2-version2-definition.md).** It was also decided to include a minimal browser extension in the sample. What follows was written before that decision.
 
 - Phase 1 was finished after its finishing line was decided. This is because, without a line, the design widens every time an undecided item is decided (ADR-019). **The finishing line of Phase 2 is not decided yet.**
 - Until the line is decided, what is written into the design skeleton goes only as far as decisions 1–6 of ADR-026 and the proposals for their details. The other ideas that came up in the discussion (reports from regular customers; a form in which the browser extension remembers the shop's key;

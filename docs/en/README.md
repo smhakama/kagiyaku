@@ -17,6 +17,7 @@ In `docs/en/`:
 - [design-skeleton.md](design-skeleton.md) — the design skeleton (source: [../spec/design-skeleton.md](../spec/design-skeleton.md))
 - [ADR-025-watch-by-users-what-it-protects.md](ADR-025-watch-by-users-what-it-protects.md) — Phase 2: the watch by users' devices, what it protects and the range of loss (source: [../decisions/ADR-025-watch-by-users-what-it-protects.md](../decisions/ADR-025-watch-by-users-what-it-protects.md))
 - [ADR-026-watch-mechanism.md](ADR-026-watch-mechanism.md) — the watch mechanism: two checks, signed manifests, shop registry, report intakes, three tiers of stopping accepting orders (source: [../decisions/ADR-026-watch-mechanism.md](../decisions/ADR-026-watch-mechanism.md))
+- [ADR-027-phase2-version2-definition.md](ADR-027-phase2-version2-definition.md) — the finishing line of Phase 2 (Version 2): five conditions, and what is left to Phase 3 (source: [../decisions/ADR-027-phase2-version2-definition.md](../decisions/ADR-027-phase2-version2-definition.md))
 - [references-phase2.md](references-phase2.md) — the literature and sites referred to in Phase 2, and how far each was read (source: [../research/references-phase2.md](../research/references-phase2.md))
 
 ## Japanese only

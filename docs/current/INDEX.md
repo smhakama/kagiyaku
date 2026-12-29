@@ -37,6 +37,7 @@
 | 2 回目の点検の扱いの決定 | ADR-023 で変えた形を残すか・どの食い違いを文言で解いたか・何を決めていないか・条件 2 と条件 4 をどう読むか | [decisions/ADR-024-second-review-keep-shape-write-undecided.md](../decisions/ADR-024-second-review-keep-shape-write-undecided.md) | 2026-12-27 |
 | 見守りの考え方と、守るものの決定 (フェイズ 2) | なぜ利用者の端末を見張りにするか・何を守り、最小と最大でどこまで失うか・何を確かめていないか・フェイズ 2 の線は決まっているか | [decisions/ADR-025-watch-by-users-what-it-protects.md](../decisions/ADR-025-watch-by-users-what-it-protects.md) | 2026-12-29 |
 | 見守りの仕組みの決定 (フェイズ 2) | 検査を誰の端末でどう行うか・一覧に誰が署名するか・店の登録簿とは何か・知らせをどこへ送るか・誰が受付を止めるか・手本では何を決めないか | [decisions/ADR-026-watch-mechanism.md](../decisions/ADR-026-watch-mechanism.md) | 2026-12-29 |
+| フェイズ 2 とバージョン 2 の決定 | フェイズ 2 をどこで完成とするか・バージョン 2 の条件は何か・見本に何を入れるか・何をフェイズ 3 に回すか | [decisions/ADR-027-phase2-version2-definition.md](../decisions/ADR-027-phase2-version2-definition.md) | 2026-12-29 |
 | フェイズ 2 で参考にした文献とサイト | どの文献とサイトを、どこまで読んで、何に使ったか・何が見つからなかったか | [research/references-phase2.md](../research/references-phase2.md) | 2026-12-29 |
 | 町会の見守りの議論の記録 (2026-12-29) | 議論で何が出て、どれが決まった方向で、どれが案のままか・設計に入れなかった考えは何か | [research/ideas/20261229-町会の見守り.md](../research/ideas/20261229-町会の見守り.md) | 2026-12-29 |
 | 先行のプロジェクトの知見 | 同じ考え方で作ったとき、何がうまくいき何に苦労したか | [research/lessons-from-prior-project.md](../research/lessons-from-prior-project.md) | 2026-12-27 |

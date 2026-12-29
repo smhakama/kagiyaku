@@ -281,7 +281,7 @@ Items 31–38 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026).
 36. **During the waiting time of the shop registry, a legitimate key replacement does not take effect either.** A shop whose key was taken cannot replace it quickly. The length of the waiting time is not decided.
 37. **The report intake becomes a target for false reports.** A large volume of false reports can wear out the staff. If all intakes are blocked, reports do not arrive
     (it is expected that the blocking can be noticed because test reports do not arrive). Every part of the watch can become a new entry point.
-38. **What is not decided.** The finishing line of Phase 2; where the operation of stopping accepting orders is carried out; who decides on resuming; the values of the patrol interval and the waiting time;
+38. **What is not decided.** Where the operation of stopping accepting orders is carried out; who decides on resuming; the values of the patrol interval and the waiting time;
     what is shown to people who become watchers in order to obtain their consent; whether redundancy is also applied to the path that distributes the registry and to the means of stopping accepting orders; whether a public log is added;
     what remains after the browsers' standard mechanisms become usable. Whether the watch deters attacks before they happen has not been researched for supporting evidence.
     How reliably the browser extension can read the program that arrived, and whether it can be used on smartphones, have not been verified.
@@ -326,6 +326,7 @@ Items 31–38 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026).
 | The scope of fraud detection; matching after normalising the notation; the review staff | [ADR-017](../decisions/ADR-017-fraud-check-normalized-match-review-role.md) |
 | Phase 2: the thinking behind the watch by users' devices; what is protected and the range of loss | [ADR-025](ADR-025-watch-by-users-what-it-protects.md) |
 | Phase 2: the mechanism of the watch (two checks; the manifest and signing keys; the shop registry; the path of reports; the three tiers of stopping accepting orders) | [ADR-026](ADR-026-watch-mechanism.md) |
+| The conditions for the end of Phase 2 (Version 2) | [ADR-027](ADR-027-phase2-version2-definition.md) |
 
 ## 10. Watch (Phase 2. Under consideration. Not included in Version 1)
 

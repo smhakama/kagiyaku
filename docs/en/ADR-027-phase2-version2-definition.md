@@ -1,0 +1,49 @@
+# ADR-027 The end of Phase 2 is Version 2; decide the finishing line
+
+> English translation of [ADR-027-phase2-version2-definition.md](../decisions/ADR-027-phase2-version2-definition.md), translated on 2026-12-29 by the AI assistant that drafted the documents. The Japanese version is the source; if the two differ, the Japanese version is correct.
+
+- Date: 2026-12-29
+- State: decided (the owner). The drafter put forward the proposal and the owner gave an OK
+- Status of this document: a design under consideration. It has not been reviewed by a human expert
+
+The purpose ([ADR-001](../decisions/ADR-001-purpose-public-design-reference.md)) does not change. In the same form as the line for Phase 1 ([ADR-019](../decisions/ADR-019-phase1-version1-definition.md)), this adds "where it ends" to Phase 2.
+
+## Decision
+
+1. **Decide the end of Phase 2.** What is completed is called Version 2.
+2. **Version 2 is the state in which nothing is left undecided in the design of the watch ([ADR-025](ADR-025-watch-by-users-what-it-protects.md), [ADR-026](ADR-026-watch-mechanism.md)), a minimal sample runs end to end, and it has been reviewed.**
+3. **A minimal browser extension is included in the sample.** Only the browser extension can notice a wholesale swap, so without it, the centre of the claim cannot be run and verified.
+   It is only loaded locally and is not distributed. The shop registry is replaced by a local file. One browser is targeted.
+4. The detailed scope and procedure of the sample are shown to the owner, and an OK is obtained, before it is written (rule 1 of `CLAUDE.md`).
+
+## Conditions for Version 2
+
+| No. | Condition |
+|---|---|
+| 1 | Nothing is left undecided in the design of the watch. Each of the "proposals for details" in ADR-026 has been sorted into one of: a decision; a value the shop decides; an accepted weakness; not decided by the reference. A point for which it was decided "this design does not decide it" counts as an accepted weakness (the same as condition 1 of ADR-019) |
+| 2 | The sample runs end to end. Swap → notice → report → re-check → stop accepting orders is run through once. It is also checked that it does not stop when nothing has been swapped |
+| 3 | It has been reviewed. A review from the attacker's point of view and an end-to-end review of the documents are run, and the findings are fixed. The way of stopping is the same as condition 4 of ADR-019 |
+| 4 | It does not say too much. The range of protection and loss, and "what may be written and what is not written" (ADR-025), are aligned across the README, the design skeleton and the description of the sample |
+| 5 | The English version is aligned with the Japanese version |
+
+When the five are met, the tag `v2.0.0` is made. The reviews are run by the drafter as a separate pair of eyes; they are not reviews by a human expert.
+
+## What is not included in Version 2 (candidates for Phase 3)
+
+- A form in which users' devices compare what they saw directly with each other (P2P); a form in which shops patrol each other.
+- Reports from regular customers; a form in which the browser extension remembers the shop's key; a form that uses passkeys for changes to the shop registry (§12 and §13 of the discussion notes).
+- A browser extension of distributable quality; the operation of the shop registry and the report intakes.
+- A review by an outside expert. Version 2 is also released still described as "a design under consideration".
+- Of "What is not included in Version 1" in ADR-019, the items other than the watch.
+
+## Reasons
+
+- Without a line, the design widens every time something undecided is decided (ADR-019). In the Phase 2 discussion too, several ideas that are not put into the design came up in one day.
+- Without a sample, "notice early" remains a design on paper only.
+
+## Accepted weaknesses
+
+- Even in Version 2, who holds the common browser extension and the shop registry is not decided. Even if the sample runs, it cannot show that there is a form usable by a real shop.
+- The sample's browser extension is for showing the mechanism; the differences between browsers and the behaviour on smartphones are expected not to be verified.
+
+Remaining work = `PROGRESS.md`, `ROADMAP.md`
