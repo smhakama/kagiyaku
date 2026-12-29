@@ -110,6 +110,10 @@ func TestRotateFailsWhenWatchIsOnButNotPrepared(t *testing.T) {
 	if code, _ := getOuter(t, "/watch/pubkeys.json"); code != http.StatusNotFound {
 		t.Fatalf("署名していない一覧が出ている: %d", code)
 	}
+	// 一覧を作れないときは、公開鍵も届けない (一覧を先に届ける順序。公開鍵だけが配られると、誤って受付が止まる)。
+	if code, _ := getOuter(t, "/api/pubkey"); code == http.StatusOK {
+		t.Fatal("一覧を作れなかったのに、公開鍵だけが届いている")
+	}
 }
 
 func TestWatchKeyDoesNotOverwrite(t *testing.T) {
@@ -123,6 +127,38 @@ func TestWatchKeyDoesNotOverwrite(t *testing.T) {
 }
 
 // 受付を止める札が立っている間は、封を取りに行かない。
+// 2026-12-29 の 2 回目の点検 (B2): 月が替わって最初の命令が drop-keys でも、公開鍵の一覧を届ける。
+func TestDropKeysPublishesPubKeyListThatMatchesServedKey(t *testing.T) {
+	useOuter(t)
+	rootPub := prepareWatch(t, time.Now().Add(24*time.Hour))
+	if err := pull(context.Background()); err != nil { // 封の保管場所を用意する
+		t.Fatal(err)
+	}
+	if err := dropKeys(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	code, raw := getOuter(t, "/watch/pubkeys.json")
+	var bundle watchlist.PubKeyBundle
+	if code != http.StatusOK || json.Unmarshal(raw, &bundle) != nil {
+		t.Fatalf("drop-keys の後に、一覧が出ていない: %d %s", code, raw)
+	}
+	list, err := watchlist.VerifyPubKeys(bundle, rootPub, watchTestShop, time.Now())
+	if err != nil {
+		t.Fatalf("一覧を確かめられない: %v", err)
+	}
+	_, raw = getOuter(t, "/api/pubkey")
+	var served struct {
+		KeyID     string `json:"key_id"`
+		PublicKey string `json:"public_key"`
+	}
+	if err := json.Unmarshal(raw, &served); err != nil {
+		t.Fatal(err)
+	}
+	if err := list.Check(served.KeyID, envelope.PurposeShipping, served.PublicKey); err != nil {
+		t.Fatalf("配っている公開鍵が、一覧と合わない: %v", err)
+	}
+}
+
 func TestPullAndDropKeysRefuseWhileHalted(t *testing.T) {
 	dir := useOuter(t)
 	if err := pull(context.Background()); err != nil {

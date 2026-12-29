@@ -90,12 +90,17 @@ func rotate(ctx context.Context) error {
 		return err
 	}
 	client := outerClient()
+	// 公開鍵の一覧を、公開鍵より先に届ける (ADR-028 の 6)。署名の鍵や書き付けが無いなど、手元の失敗で一覧を作れないときに、
+	// 新しい公開鍵だけが配られることを避ける。片方だけが届いた場合は、どちらの順でも、食い違いとして扱われ、受付が止まる。
+	if err := publishWatch(ctx, ring, client); err != nil {
+		return err
+	}
 	name, err := keydrop.Rotate(ctx, ring, client)
 	if err != nil {
 		return err
 	}
 	fmt.Printf("公開鍵を届けた: %s\n", name)
-	return publishWatch(ctx, ring, client)
+	return nil
 }
 
 func pull(ctx context.Context) error {
@@ -225,6 +230,13 @@ func dropKeys(ctx context.Context, args []string) error {
 		return fmt.Errorf("鍵は捨てていない。封の保管場所を確かめる (初めてなら、先に pull を動かす): %w", err)
 	}
 	if err != nil {
+		return err
+	}
+	// 鍵を捨てる調べは、先に今月の鍵へ切り替える。見守りを使う店では、その前に、今月の公開鍵の一覧を届ける
+	// (月が替わって最初の命令がこれだと、新しい公開鍵だけが配られ、誤って受付が止まる。2026-12-29 の点検)。
+	// 保管場所の目印は、今月の鍵を作る (publishWatch の中) より前に置く (keydrop.Check と同じ決まり)。誤りは、Check が知らせる。
+	_, _ = store.Since(ring.Now())
+	if err := publishWatch(ctx, ring, outerClient()); err != nil { // 守り:鍵を捨てる調べでも一覧を先に届ける
 		return err
 	}
 	report, err := keydrop.Check(ctx, ring, outerClient(), store, days)

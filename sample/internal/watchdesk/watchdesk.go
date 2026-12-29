@@ -221,13 +221,14 @@ func (d *Desk) haltLocked(ctx context.Context, reason string) error {
 	} else if err := os.WriteFile(d.cfg.HaltMark, []byte(reason+"\n"), 0o600); err != nil { // 守り:内側の札を置く
 		errs = append(errs, err)
 	}
-	if !d.state.FrontHalted {
-		if _, err := d.call(ctx, http.MethodPost, d.cfg.FrontURL+"/front-admin/halt", d.cfg.HaltToken); err != nil {
-			d.record(event{Type: "halt_front_failed", Detail: err.Error()})
-			errs = append(errs, err)
-		} else {
-			d.state.FrontHalted = true
-		}
+	// 手前の入口には、届いた後も、呼ばれるたびに送り直す (札を置くだけなので、何度送っても同じ)。
+	// 1 度届いた後に、手前の札が消えること (置き場の作り直し・入口の入れ替え・止める合言葉での再開) があるためである。
+	if _, err := d.call(ctx, http.MethodPost, d.cfg.FrontURL+"/front-admin/halt", d.cfg.HaltToken); err != nil {
+		d.record(event{Type: "halt_front_failed", Detail: err.Error()})
+		d.state.FrontHalted = false // 守り:届かなくなったら、届いている扱いにしない
+		errs = append(errs, err)
+	} else {
+		d.state.FrontHalted = true
 	}
 	return errors.Join(append(errs, d.save())...)
 }
@@ -237,6 +238,10 @@ func (d *Desk) Poll(ctx context.Context) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var errs []error
+	// 止め直しは、受け口を見に行くより前に行う (返事をしない受け口に時間を使い切られても、止め直しが届くように)。
+	if d.state.Halted { // 守り:止めている間は、手前の入口を止め直す
+		errs = append(errs, d.haltLocked(ctx, d.state.HaltReason))
+	}
 	for _, rc := range d.cfg.Receivers {
 		raw, err := d.call(ctx, http.MethodGet, fmt.Sprintf("%s/inner/reports?after=%d", rc.URL, d.state.Cursors[rc.URL]), rc.Token)
 		if err != nil {
@@ -252,9 +257,6 @@ func (d *Desk) Poll(ctx context.Context) error {
 			d.takeLocked(report, rc.URL)
 		}
 		d.state.Cursors[rc.URL] = page.Next
-	}
-	if d.state.Halted && !d.state.FrontHalted {
-		errs = append(errs, d.haltLocked(ctx, d.state.HaltReason))
 	}
 	return errors.Join(append(errs, d.save())...)
 }
@@ -333,8 +335,8 @@ func (d *Desk) Resume(ctx context.Context) error {
 		return err
 	}
 	if err := os.Remove(d.cfg.HaltMark); err != nil && !errors.Is(err, os.ErrNotExist) {
-		// 手前の入口は再開したのに、内側の札を消せなかった。止まったままの扱いに戻し、次の Poll で入口を止め直させる。
-		d.state.FrontHalted = false
+		// 手前の入口は再開したのに、内側の札を消せなかった。止まったままの扱いに戻す (次の Poll が、入口を止め直す)。
+		d.state.FrontHalted = false // 守り:再開で札を消せなければ止め直す
 		return errors.Join(err, d.save())
 	}
 	d.state.Halted, d.state.FrontHalted, d.state.Pending = false, false, false

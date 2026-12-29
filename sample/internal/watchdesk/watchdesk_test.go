@@ -255,6 +255,40 @@ func TestHaltRetriesFrontAndKeepsInnerMark(t *testing.T) {
 	w.assertHalted(true)
 }
 
+// 2026-12-29 の 2 回目の点検 (B1): 止める操作が 1 度届いた後に、手前の札が消えても、机は止め直す。
+func TestHaltIsSentAgainWhenFrontMarkDisappears(t *testing.T) {
+	w := newWorld(t)
+	w.patrol(false)
+	w.assertHalted(true)
+	// 手前の入口が、止める合言葉で再開された (机の「止めている」は、そのまま)。
+	req, _ := http.NewRequest(http.MethodPost, w.front.URL+"/front-admin/resume", nil)
+	req.Header.Set("Authorization", "Bearer halt-token")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if w.frontSrv.Halted() {
+		t.Fatalf("前提: 手前の札を外せていない (%d)", res.StatusCode)
+	}
+	w.poll()
+	w.assertHalted(true)
+}
+
+// 1 度届いた後に、手前の入口に届かなくなったら、「届いている」のままにしない。
+func TestFrontHaltedGoesFalseWhenFrontBecomesUnreachable(t *testing.T) {
+	w := newWorld(t)
+	w.patrol(false)
+	w.assertHalted(true)
+	w.desk.cfg.FrontURL = "http://127.0.0.1:1"
+	if err := w.desk.Poll(context.Background()); err == nil {
+		t.Fatal("手前の入口に届かないのに、エラーにならなかった")
+	}
+	if s := w.desk.Snapshot(); !s.Halted || s.FrontHalted {
+		t.Fatalf("届かなくなったのに、届いている扱いのまま: %+v", s)
+	}
+}
+
 func TestResumeOnlyByCommandAndPatrolDoesNotResume(t *testing.T) {
 	w := newWorld(t)
 	w.patrol(false)
