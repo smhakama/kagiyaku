@@ -26,7 +26,7 @@ The idea is "the chōkai (neighbourhood association) watch". The devices of one 
 | 3 | Decide the finishing line of Phase 2. Confirm the unconfirmed places | Done (2026-12-29). The finishing line is in `docs/en/ADR-027-phase2-version2-definition.md`, the details in `docs/en/ADR-028-watch-details-sorted.md`. No majority vote is used, and P2P is postponed |
 | 4 | Inspect the design (through the attacker's eyes; inconsistencies between documents) | To come |
 | 5 | Decide the scope and procedure of the sample | Decided (2026-12-29). It is split into a first half (the chain) and a second half (the in-page check) |
-| 6 | Write the sample, run it and verify | The first half and the second half are written and were run on one version of Firefox (2026-12-29. `sample/README.md`, section "第 3 段", Japanese). Whether the condition is met has not been decided yet |
+| 6 | Write the sample, run it and verify | The first half and the second half are written and were run on one version of Firefox (2026-12-29. `sample/README.md`, section "第 3 段", Japanese). Condition 2 (the sample runs end to end) is regarded as met (the user, 2026-12-29) |
 | 7 | When the five conditions are met, release Version 2 (tag `v2.0.0`) | To come |
 
 Main points of the Phase 2 design:
