@@ -78,6 +78,8 @@ The in-page check also, when it finds a mismatch, tells the person and sends a r
 
 ## Proposals for details (have not received individual OKs)
 
+**2026-12-29: the proposals in this section were sorted, in [ADR-028](ADR-028-watch-details-sorted.md), into decisions, values the shop decides, and what the reference does not decide.** What follows was written before that sorting.
+
 These are the drafter's proposals. In the design skeleton, they are written so that they can be recognised as proposals.
 
 From report to response:

@@ -21,7 +21,7 @@
 |---|---|---|
 | 1 | 議論をして、方向を決める | 済み (2026-12-29。`docs/decisions/ADR-025-watch-by-users-what-it-protects.md`・`docs/decisions/ADR-026-watch-mechanism.md`) |
 | 2 | 設計を骨組みに書く | 最初の版を書いた (`docs/spec/design-skeleton.md` §10) |
-| 3 | フェイズ 2 の終わりの線を決める。確かめていない所を、1 件ずつ確かめる | 終わりの線は決まった (2026-12-29。`docs/decisions/ADR-027-phase2-version2-definition.md`)。多数決を使わないことと、P2P を後に回すことも決まった。細部の案は、これから |
+| 3 | フェイズ 2 の終わりの線を決める。確かめていない所を確かめる | 済み (2026-12-29)。終わりの線は `docs/decisions/ADR-027-phase2-version2-definition.md`、細部は `docs/decisions/ADR-028-watch-details-sorted.md`。多数決は使わず、P2P は後に回す |
 | 4 | 設計を点検する (攻撃する側の目・文書どうしの食い違い) | これから |
 | 5 | 見本の範囲と手順を決める | これから。見本を作ることと、最小の拡張を入れることは決まった (ADR-027) |
 | 6 | 見本を書き、動かして確かめる | これから |

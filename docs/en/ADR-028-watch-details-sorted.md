@@ -1,0 +1,49 @@
+# ADR-028 Sort the details of the watch into decisions, values the shop decides, and what the reference does not decide
+
+> English translation of [ADR-028-watch-details-sorted.md](../decisions/ADR-028-watch-details-sorted.md), translated on 2026-12-29 by the AI assistant that drafted the documents. The Japanese version is the source; if the two differ, the Japanese version is correct.
+
+- Date: 2026-12-29
+- State: decided (the owner). The drafter put forward the proposals and the owner approved them together (they were not compared and chosen one item at a time)
+- Status of this document: a design under consideration. It has not been reviewed by a human expert. **There is no sample, and it has not been run and verified**
+
+The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted to fit condition 1 of Version 2 ([ADR-027](ADR-027-phase2-version2-definition.md)).
+
+## Decisions
+
+1. The operation of stopping accepting orders is not carried out inside the outward-facing server. It is cut in front of the server, and the inner side stops going to fetch envelopes. The authority to stop is kept separate from the credentials of the outward-facing server.
+2. Resuming is not automatic. A person decides after the outward-facing server has been rebuilt from a trusted source, the shipping public keys have been replaced, and agreement with the manifests has been confirmed.
+3. The browser extension is also put on the shop's device, which opens the page at a set interval (patrol). Even without a report, if it finds a mismatch, it enters tier 2 of the flow for stopping accepting orders.
+   When re-checking, it looks several times, changing location and network. Even if the correct page appears once, that is not taken as "nothing abnormal".
+4. What a report includes is only the name of the mismatched file, the hash, the version and the time. The contents of orders and the history of pages viewed are not sent. The program file that arrived is attached only when the person consents.
+5. People who become watchers are shown what is looked at and what is sent, and their consent is obtained. Even if they decline, they can still shop.
+6. At an update, the new manifest is distributed first, and for a while both the new and the old are treated as correct.
+7. People who used the page during the swap are informed. The range is taken to be from the time of the last patrol that "matched" to the time of the stop.
+8. The in-page check also checks against the program manifest and the public-key manifest, and on a mismatch it tells the person and sends a report to the intakes.
+9. The following are also counted as reports of an abnormality: a report that arrived at only one of the intakes; an envelope that arrived at the inner side and cannot be opened; the inner signature that should be used once a month being used twice.
+10. The form of redundancy: the intakes are kept separate from each other in location, credentials and operator. The browser extension sends the same report to all the intakes, and if it cannot send, it keeps the report locally and sends it again later.
+    Reports carry a number, and duplicates are removed on the inner side. The shop's device sends a test report to each intake regularly. The intakes do not judge the contents; they only limit the volume.
+
+## Values the shop decides
+
+| Item | Default of the reference |
+|---|---|
+| Patrol interval of the shop's device | The shop decides. The expected maximum loss in an attack on everyone is determined by this (ADR-025) |
+| How long both the new and the old manifests are accepted | The shop decides |
+| Number of report intakes | Two or more (item 5 of ADR-026) |
+| How many patrol devices, and how many means of stopping accepting orders, to have | The shop decides. With only one, the watch stops if that one is blocked |
+
+## What the reference does not decide (counted as accepted weaknesses)
+
+- The number of days of the shop registry's waiting time, and whether the route that distributes the registry is made redundant. These are for the registry's administrator to decide.
+- Whether a public log (transparency log) is added.
+- What remains of this mechanism once the browsers' standard mechanism (WAICT and the like) becomes usable.
+
+## Accepted weaknesses
+
+- What "in front of the server" in item 1 is (the entry point of the traffic, name resolution, and so on) depends on the shop's set-up. If the mechanism in front is taken, it cannot be stopped.
+- While "both the new and the old are accepted" in item 6, an attack that serves the old version is not noticed, even if the old program has a weakness.
+- The notice in item 7 may not reach people who only opened the page, because they leave no order.
+- The report from the in-page check in item 8 is not sent if the whole page is swapped, because its destination arrives together with the page (ADR-026).
+- The wording and presentation of the consent in item 5 are not decided. The sample will show a minimal form.
+
+Summary document = [design-skeleton.md](design-skeleton.md) §10

@@ -10,7 +10,7 @@ English translation of [design-skeleton.md](../spec/design-skeleton.md), transla
   the monthly keys split into order keys and shipping keys, the re-sealing at shipping, and the flow of discarding keys whose period has ended.
   **Everything else (signatures, match values, the billing envelope, the long-term archive, the double seal, subscriptions, the review staff, the key-keeper program, the restriction on what may be opened, mail, payment) is a design on paper only.**
 - **The part added on 2026-12-29 (§10 Watch) belongs to Phase 2.** It is not included in Version 1 (tag `v1.0.0`).
-  The owner approved the direction one item at a time, and the details are proposals by the drafter ([ADR-025](ADR-025-watch-by-users-what-it-protects.md), [ADR-026](ADR-026-watch-mechanism.md)).
+  The owner approved the direction one item at a time, and for the details, the owner approved the drafter's proposals together ([ADR-025](ADR-025-watch-by-users-what-it-protects.md), [ADR-026](ADR-026-watch-mechanism.md)).
   It is a design on paper only, and there is no sample. Within §1 to §9, the places changed to match §10 are: the head of §1, items 1 and 31–38 of §7, item 2 of §8, and §9.
 - This document gathers what was decided in the ADRs into one flow. The reasons and the history are in each ADR (§9).
   Not every detail is included (for example: the permissions of the key given to the payment company are in ADR-008, and the addressee of receipts is in ADR-009).
@@ -281,10 +281,12 @@ Items 31–38 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026).
 36. **During the waiting time of the shop registry, a legitimate key replacement does not take effect either.** A shop whose key was taken cannot replace it quickly. The length of the waiting time is not decided.
 37. **The report intake becomes a target for false reports.** A large volume of false reports can wear out the staff. If all intakes are blocked, reports do not arrive
     (it is expected that the blocking can be noticed because test reports do not arrive). Every part of the watch can become a new entry point.
-38. **What is not decided.** Where the operation of stopping accepting orders is carried out; who decides on resuming; the values of the patrol interval and the waiting time;
-    what is shown to people who become watchers in order to obtain their consent; whether redundancy is also applied to the path that distributes the registry and to the means of stopping accepting orders; whether a public log is added;
-    what remains after the browsers' standard mechanisms become usable. Whether the watch deters attacks before they happen has not been researched for supporting evidence.
-    How reliably the browser extension can read the program that arrived, and whether it can be used on smartphones, have not been verified.
+38. **What the reference does not decide, and what is not verified** (ADR-028). Not decided by the reference: the number of days of the shop registry's waiting time, and whether the route that distributes the registry is made redundant;
+    whether a public log is added; what remains once the browsers' standard mechanism becomes usable; the wording and presentation of consent.
+    What "in front of the server" is, for stopping accepting orders, depends on the shop's set-up. If the mechanism in front is taken, it cannot be stopped.
+    While both the new and the old manifests are accepted, an attack that serves the old version is not noticed. People who only opened the page during the swap may not receive the notice.
+    Whether the watch deters attacks before they happen has not been backed up by research.
+    How reliably the browser extension can read the program that arrived, and whether it can be used on smartphones, are not verified.
 
 ## 8. Provisional decisions and remaining points
 
@@ -326,12 +328,13 @@ Items 31–38 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026).
 | The scope of fraud detection; matching after normalising the notation; the review staff | [ADR-017](../decisions/ADR-017-fraud-check-normalized-match-review-role.md) |
 | Phase 2: the thinking behind the watch by users' devices; what is protected and the range of loss | [ADR-025](ADR-025-watch-by-users-what-it-protects.md) |
 | Phase 2: the mechanism of the watch (two checks; the manifest and signing keys; the shop registry; the path of reports; the three tiers of stopping accepting orders) | [ADR-026](ADR-026-watch-mechanism.md) |
+| Phase 2: sorting of the details of the watch | [ADR-028](ADR-028-watch-details-sorted.md) |
 | The conditions for the end of Phase 2 (Version 2) | [ADR-027](ADR-027-phase2-version2-definition.md) |
 
 ## 10. Watch (Phase 2. Under consideration. Not included in Version 1)
 
 **This is a design on paper only. There is no sample, and it has not been run and checked.** The decisions are [ADR-025](ADR-025-watch-by-users-what-it-protects.md) and [ADR-026](ADR-026-watch-mechanism.md).
-Places marked "(proposal)" are proposals by the drafter and have not received the owner's individual approval. Literature and sites consulted = [references-phase2.md](references-phase2.md)
+The details were decided in [ADR-028](ADR-028-watch-details-sorted.md) (the drafter put forward the proposals and the owner approved them together). Literature and sites consulted = [references-phase2.md](references-phase2.md)
 
 ### 10.1 The thinking, and what is protected
 
@@ -363,12 +366,12 @@ What may be written goes only as far as "it aims to hold the number of people wh
 | Browser extension | On the devices of customers who volunteer to become watchers, and of the shop's staff, compares what arrived with the manifest. One extension common to many shops | Not decided. The conditions are in ADR-026 |
 | Shop registry | The participating shops (domains), each shop's root public key, and the destinations of its report intakes. It is not a roster of customers | Not decided. The conditions are in ADR-026 |
 | Report intake | Keeps the reports of mismatches. Its location and credentials are separate from the outward-facing server. Two or more | Whether the shop sets it up itself or leaves it to an outside party is not decided. The conditions are in ADR-026 |
-| Shop's devices | Open the page at a set interval (patrol). Re-check when a report is received (proposal) | The shop |
+| Shop's devices | Open the page at a set interval (patrol). Re-check when a report is received | The shop |
 
 The inner signing key is not given to the opener. It is kept in a place under the same conditions as the keys that open envelopes (§5.4, ADR-016).
 What one shop can adopt by itself is: the manifest and signatures, the in-page check, the shop's devices, the intakes, and the flow for stopping accepting orders. The browser extension and the registry need a party outside the shop (§7 item 33).
 While the browser extension and the registry do not exist, what reaches the intakes is only the reports from the in-page check and the test reports from the shop's devices.
-The in-page check also, when it finds a mismatch, tells the person and sends a report to the intakes (proposal). Its destination arrives together with the page, so if the whole page is swapped, the report is not sent.
+The in-page check also, when it finds a mismatch, tells the person and sends a report to the intakes. Its destination arrives together with the page, so if the whole page is swapped, the report is not sent.
 
 ### 10.3 Flow
 
@@ -388,21 +391,26 @@ Premise: the program of the page is the same for everyone. The parts that vary b
    The whole shop is not stopped on customers' reports alone.
 4. A report is sent to all the intakes. The inner side goes to the intakes to fetch (no path is made from the outside to the inner side. §2).
 
-Details (proposal):
+Details (ADR-028):
 
-- What a report includes is the name of the mismatched file, the hash, the version and the time. The contents of orders and the history of pages viewed are not sent.
+- What a report includes is only the name of the mismatched file, the hash, the version and the time. The contents of orders and the history of pages viewed are not sent. The file that arrived is attached only when the person consents.
+- People who become watchers are shown what is looked at and what is sent, and their consent is obtained. Even if they decline, they can still shop.
+- At an update, the new manifest is distributed first, and for a while both the new and the old are treated as correct.
+- The intakes are kept separate from each other in location, credentials and operator. The browser extension sends to all the intakes, and if it cannot send, it sends again later. The shop's devices send a test report to each intake regularly.
 - The shop's devices re-check several times, changing location and network. Even without a report, the scheduled patrol can lead into tier 2.
-- The operation of stopping accepting orders is not carried out inside the outward-facing server. It is cut in front of the server, and the inner side stops going to fetch envelopes.
+- The operation of stopping accepting orders is not carried out inside the outward-facing server. It is cut in front of the server, and the inner side stops going to fetch envelopes. The authority to stop is kept separate from the credentials of the outward-facing server.
 - Resuming is not automatic. A person decides after the outward-facing server has been rebuilt, the shipping public keys have been replaced, and agreement with the manifest has been confirmed.
 - People who used the page during the swap are informed. The range is taken to be from the time of the last patrol that "matched" to the time of the stop.
 - A report that arrived at only one of the intakes, an order whose envelope cannot be opened, and the inner signature that should be used once a month being used twice are also counted as reports of an anomaly.
-- Changes to the shop registry (registration, key replacement, revocation) take effect after a waiting time, and the history is published (this is a decision. Item 4 of ADR-026).
+- Changes to the shop registry (registration, key replacement, revocation) take effect after a waiting time, and the history is published (item 4 of ADR-026).
 
-### 10.4 Values the shop decides (proposal)
+### 10.4 Values the shop decides
 
 | Item | Default of the reference design |
 |---|---|
 | Patrol interval of the shop's devices | The shop decides. The maximum loss in an attack on everyone is expected to be roughly "the number of people who use the page in one hour × (the patrol interval + the re-check time + the time until stopping)" |
 | Number of report intakes | Two or more (redundancy is required. Item 5 of ADR-026) |
+| How long both the new and the old manifests are accepted | The shop decides |
+| How many patrol devices, and how many means of stopping accepting orders, to have | The shop decides. With only one, the watch stops if that one is blocked |
 
 The weaknesses are in §7 items 31–38.
