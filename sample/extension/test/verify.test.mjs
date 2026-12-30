@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { WatchError, checkProgram, checkPubKey, sha256Hex, verifyPrograms, verifyPubKeys } from "../lib/verify.mjs";
-import { afterWithheld, failedFinding, inspect, isOwnRequest, kindOf, listsTimedOut, loadLists, newReport, patrolFindings, redirectFinding } from "../lib/inspect.mjs";
+import { afterWithheld, failedFinding, inspect, isOwnRequest, kindOf, listsTimedOut, loadLists, markTimedOut, newReport, patrolFindings, redirectFinding, withTimeout } from "../lib/inspect.mjs";
 
 const vectors = JSON.parse(readFileSync(new URL("./vectors.json", import.meta.url), "utf8"));
 const bytes = (text) => new TextEncoder().encode(text);
@@ -160,10 +160,19 @@ test("loadLists: 取りに行く上限で切れた一覧は、取れなかった
   const missing = await loadLists(serve(undefined, undefined), shop, good.root_public_key, now);
   assert.equal(listsTimedOut(missing), false);
   const found = [{ kind: "list_invalid", path: "/" }, { kind: "mismatch", path: "/app.js" }, { kind: "pubkey", path: "/api/pubkey" }];
-  // 切れた回は、「一覧が無い」だけを外す。ほかの食い違いは、捨てない。
-  assert.deepEqual(patrolFindings(slow, found).map((f) => f.kind), ["mismatch", "pubkey"]);
-  // 取れなかった回 (切れたのではない) は、何も外さない。
-  assert.deepEqual(patrolFindings(missing, found).map((f) => f.kind), ["list_invalid", "mismatch", "pubkey"]);
+  // 切れた一覧で比べた回は、「一覧が無い」だけを外す。ほかの食い違いは、捨てない。印は、比べた一覧ごとに付ける。
+  assert.deepEqual(patrolFindings(found.map((f) => markTimedOut(slow, f))).map((f) => f.kind), ["mismatch", "pubkey"]);
+  // 取れなかった一覧 (切れたのではない) で比べた回は、何も外さない。
+  assert.deepEqual(patrolFindings(found.map((f) => markTimedOut(missing, f))).map((f) => f.kind), ["list_invalid", "mismatch", "pubkey"]);
+  assert.equal(markTimedOut(slow, null), null);
+});
+
+test("withTimeout: 上限で切れたら TimeoutError にする。切れる前の誤りと結果は、そのまま返す", async () => {
+  // 本文を読んでいる途中で切れたときに、ブラウザが別の名前 (AbortError) の誤りを投げても、TimeoutError にする。
+  const hang = (signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }))));
+  await assert.rejects(withTimeout(20, hang), { name: "TimeoutError" });
+  await assert.rejects(withTimeout(1000, async () => { throw Object.assign(new Error("aborted"), { name: "AbortError" }); }), { name: "AbortError" });
+  assert.equal(await withTimeout(1000, async () => 7), 7);
 });
 
 test("loadLists: 取れない・署名が合わない・期限切れを、理由つきで null にする", async () => {

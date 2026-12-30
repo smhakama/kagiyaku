@@ -5,7 +5,7 @@
 //
 // 検討中の見本であり、専門家の点検を受けていない。比べる決まりは lib/ にある。ここは、ブラウザの口とつなぐだけである。
 // spec: docs/spec/design-skeleton.md §10.2・§10.3
-import { PUBKEY_PATH, afterWithheld, failedFinding, inspect, isOwnRequest, kindOf, listsTimedOut, loadLists, newReport, patrolFindings, redirectFinding } from "./lib/inspect.mjs";
+import { PUBKEY_PATH, afterWithheld, failedFinding, inspect, isOwnRequest, kindOf, listsTimedOut, loadLists, markTimedOut, newReport, patrolFindings, redirectFinding, withTimeout } from "./lib/inspect.mjs";
 
 // 見本の対象は、この機械の中の店だけである (manifest.json の権限と同じ)。
 const URLS = ["http://127.0.0.1/*", "http://localhost/*"];
@@ -59,10 +59,12 @@ async function readOwnJson(name) {
   }
 }
 
-async function fetchJson(url) {
-  const response = await fetch(url, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(FETCH_MS) });
-  if (!response.ok) throw new Error("status " + response.status);
-  return response.json();
+function fetchJson(url) {
+  return withTimeout(FETCH_MS, async (signal) => {
+    const response = await fetch(url, { cache: "no-store", credentials: "omit", signal });
+    if (!response.ok) throw new Error("status " + response.status);
+    return await response.json();
+  });
 }
 
 const ready = (async () => {
@@ -140,7 +142,8 @@ browser.webRequest.onBeforeRequest.addListener((details) => {
         pass = true; // 登録簿に無い店と、同意していない人の画面は、比べず、知らせも送らない (返事は、ここまでで受け取りきっている)。
       } else {
         const state = stateFor(details.tabId, origin, shop);
-        const found = await inspect(await state.lists, details.type, details.url, body);
+        const lists = await state.lists;
+        const found = markTimedOut(lists, await inspect(lists, details.type, details.url, body));
         if (found === null) {
           stats.checked++;
           stats.passed++;
@@ -178,7 +181,9 @@ browser.webRequest.onBeforeRequest.addListener((details) => {
     try {
       await compare();
     } finally {
-      inspecting.set(details.tabId, inspecting.get(details.tabId) - 1);
+      // タブが、比べている途中で閉じていることがある (そのときは、数を残さない)。
+      const left = (inspecting.get(details.tabId) ?? 1) - 1;
+      if (left > 0) inspecting.set(details.tabId, left); else inspecting.delete(details.tabId);
     }
   };
   return {};
@@ -248,25 +253,34 @@ async function patrol() {
     while ((inspecting.get(tabId) ?? 0) > 0 && Date.now() < settleBy) await sleep(100);
     const unsettled = (inspecting.get(tabId) ?? 0) > 0;
     state = tabs.get(tabId) ?? state;
-    // 一覧を、取りに行く上限で取れなかった回は、「一覧が無い」という食い違いを入れず、「終わらなかった見回り」にする。
-    const timedOut = listsTimedOut(lists);
-    const findings = patrolFindings(lists, state ? [...state.findings] : []);
+    // 上限で切れた一覧による「一覧が無い」は、食い違いに入れず、「終わらなかった見回り」にする (印は、比べた一覧ごとに付いている)。
+    const all = state ? [...state.findings] : [];
+    const findings = patrolFindings(all);
+    const timedOut = listsTimedOut(lists) || findings.length !== all.length;
     let checked = state ? state.checked : 0;
     // 公開鍵は、取れなかったときも食い違いにする (裏の要求だけを切られても、画面で見つけた食い違いを捨てない)。
     // 上限で切れたときだけは、食い違いにせず、「終わらなかった見回り」にする。
     let key;
     let keyTimedOut = false;
     try {
-      const response = await fetch(origin + PUBKEY_PATH, { cache: "no-store", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(FETCH_MS) });
-      key = await inspect(lists, "xmlhttprequest", origin + PUBKEY_PATH, new Uint8Array(await response.arrayBuffer()));
+      const body = await withTimeout(FETCH_MS, async (signal) => {
+        const response = await fetch(origin + PUBKEY_PATH, { cache: "no-store", credentials: "omit", redirect: "error", signal });
+        return new Uint8Array(await response.arrayBuffer());
+      });
+      key = markTimedOut(lists, await inspect(lists, "xmlhttprequest", origin + PUBKEY_PATH, body));
     } catch (e) {
       if (e?.name === "TimeoutError") keyTimedOut = true;
       else key = failedFinding("pubkey", PUBKEY_PATH);
     }
-    if (key && patrolFindings(lists, [key]).length === 0) key = null;
-    checked++;
-    stats.checked++;
-    if (key) {
+    // 公開鍵の一覧が上限で切れていた回は、公開鍵を比べていない。食い違いにも、合った回にも数えない。
+    if (key?.timedOut) { key = null; keyTimedOut = true; }
+    if (!keyTimedOut) {
+      checked++;
+      stats.checked++;
+    }
+    if (keyTimedOut) {
+      // 比べていないので、数えない。
+    } else if (key) {
       findings.push(key);
       stats.findings++;
       stats.last_findings = [...stats.last_findings, { origin, ...key }].slice(-20);

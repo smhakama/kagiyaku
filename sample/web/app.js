@@ -18,15 +18,21 @@ const submitButton = document.getElementById("submit-button");
 const REQUEST_MS = 15000;
 
 async function requestJson(path, options) {
+  // 上限で切れたことは、自分の旗で見分ける (本文を読んでいる途中で切れたときの誤りの名前が、ブラウザによって違う。Firefox で動かして見つけた)。
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, REQUEST_MS);
   try {
-    const response = await fetch(path, { ...options, signal: AbortSignal.timeout(REQUEST_MS) });
+    const response = await fetch(path, { ...options, signal: controller.signal });
     if (!response.ok) {
       throw new Error(`サーバーが ${response.status} を返しました`);
     }
     return await response.json();
   } catch (error) {
-    if (error?.name === "TimeoutError") throw new Error("サーバーの返事が、決めた時間の内に終わりませんでした");
+    if (timedOut) throw new Error("サーバーの返事が、決めた時間の内に終わりませんでした");
     throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

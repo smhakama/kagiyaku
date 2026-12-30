@@ -14,7 +14,23 @@ const DATA_TYPES = new Set(["xmlhttprequest"]);
 
 // loadLists は、店から 2 つの一覧を取り、登録簿の公開鍵で確かめる。
 // 取れない・署名が合わない・期限が切れているときは、その一覧を null にし、理由を error に入れる (止める側に倒す)。
-// 取りに行く上限で切れたとき (AbortSignal.timeout) は、"timeout" にする。取れなかったとき ("missing") と分けるのは、
+// withTimeout は、run(signal) を、上限つきで動かす。上限で切れたら、名前が "TimeoutError" の誤りにする。
+// ブラウザが投げる誤りの名前には頼らない (本文を読んでいる途中で切れたときの名前が、ブラウザによって違う見込みのため)。
+export async function withTimeout(ms, run) {
+  const controller = new AbortController();
+  let fired = false;
+  const timer = setTimeout(() => { fired = true; controller.abort(); }, ms);
+  try {
+    return await run(controller.signal);
+  } catch (e) {
+    if (fired) throw Object.assign(new Error("timeout"), { name: "TimeoutError" }); // 守り:上限で切れたことを自分の旗で見分ける
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// 取りに行く上限で切れたとき (withTimeout) は、"timeout" にする。取れなかったとき ("missing") と分けるのは、
 // 見回りが、遅いだけの回を、食い違いでなく「終わらなかった見回り」として机に届けるためである。
 function listError(e) {
   if (e instanceof WatchError) return e.code;
@@ -26,11 +42,16 @@ export function listsTimedOut(lists) {
   return lists?.programsError === "timeout" || lists?.pubkeysError === "timeout";
 }
 
-// patrolFindings は、見回りの結果に入れる食い違いを返す。一覧を上限で取れなかった回は、「一覧が無い」という食い違いを入れない
+// markTimedOut は、「一覧が無い」という食い違いに、その一覧が上限で切れていたかの印を付ける (比べた、その一覧で見る)。
+export function markTimedOut(lists, found) {
+  if (found?.kind !== "list_invalid" || !listsTimedOut(lists)) return found; // 守り:取れなかった回の「一覧が無い」には印を付けない
+  return { ...found, timedOut: true };
+}
+
+// patrolFindings は、見回りの結果に入れる食い違いを返す。上限で切れた一覧による「一覧が無い」は、入れない
 // (遅いだけで、見回り 1 回で受付を止めないため。その回は「終わらなかった見回り」になる)。ほかの食い違いは、捨てない。
-export function patrolFindings(lists, findings) {
-  if (!listsTimedOut(lists)) return findings;
-  return findings.filter((f) => f.kind !== "list_invalid"); // 守り:上限で切れた回でも、ほかの食い違いは捨てない
+export function patrolFindings(findings) {
+  return findings.filter((f) => f.timedOut !== true); // 守り:上限で切れた回でも、ほかの食い違いは捨てない
 }
 
 export async function loadLists(fetchJson, origin, rootPublicKey, now) {

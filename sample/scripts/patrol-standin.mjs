@@ -6,7 +6,7 @@
 //   合言葉は、環境変数 KY_PATROL_TOKEN から読む。KY_PATROL_FETCH_MS は、一覧と公開鍵を取りに行く 1 回の上限 (既定は、拡張と同じ 10 秒。確認を短くするためにだけ変える)。
 //  --clock-add-days は、端末の時計を先へ進めたと見立てる (期限切れの確認用)。
 import { readFileSync } from "node:fs";
-import { PUBKEY_PATH, failedFinding, inspect, listsTimedOut, loadLists, patrolFindings } from "../extension/lib/inspect.mjs";
+import { PUBKEY_PATH, failedFinding, inspect, listsTimedOut, loadLists, markTimedOut, patrolFindings, withTimeout } from "../extension/lib/inspect.mjs";
 
 const [shop, registryPath, deskUrl, ...rest] = process.argv.slice(2);
 const addDays = rest[0] === "--clock-add-days" ? Number(rest[1]) : 0;
@@ -21,10 +21,12 @@ const now = Date.now() + addDays * 24 * 3600 * 1000;
 const started = new Date().toISOString();
 
 const FETCH_MS = Number(process.env.KY_PATROL_FETCH_MS ?? 10000);
-async function fetchJson(url) {
-  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(FETCH_MS) });
-  if (!response.ok) throw new Error("status " + response.status);
-  return response.json();
+function fetchJson(url) {
+  return withTimeout(FETCH_MS, async (signal) => {
+    const response = await fetch(url, { cache: "no-store", signal });
+    if (!response.ok) throw new Error("status " + response.status);
+    return await response.json();
+  });
 }
 async function body(path) {
   return new Uint8Array(await (await fetch(shop + path, { cache: "no-store" })).arrayBuffer());
@@ -37,7 +39,7 @@ const paths = lists.programs ? Object.keys(lists.programs.files) : ["/"];
 const findings = [];
 let checked = 0;
 for (const path of paths) {
-  const found = await inspect(lists, typeOf(path), shop + path, await body(path));
+  const found = markTimedOut(lists, await inspect(lists, typeOf(path), shop + path, await body(path)));
   checked++;
   if (found) findings.push(found);
 }
@@ -45,16 +47,20 @@ for (const path of paths) {
 let key;
 let keyTimedOut = false;
 try {
-  const response = await fetch(shop + PUBKEY_PATH, { cache: "no-store", signal: AbortSignal.timeout(FETCH_MS) });
-  key = await inspect(lists, "xmlhttprequest", shop + PUBKEY_PATH, new Uint8Array(await response.arrayBuffer()));
+  const bytes = await withTimeout(FETCH_MS, async (signal) => {
+    const response = await fetch(shop + PUBKEY_PATH, { cache: "no-store", signal });
+    return new Uint8Array(await response.arrayBuffer());
+  });
+  key = markTimedOut(lists, await inspect(lists, "xmlhttprequest", shop + PUBKEY_PATH, bytes));
 } catch (e) {
   if (e?.name === "TimeoutError") keyTimedOut = true;
   else key = failedFinding("pubkey", PUBKEY_PATH);
 }
-checked++;
+if (key?.timedOut) { key = null; keyTimedOut = true; }
+if (!keyTimedOut) checked++;
 if (key) findings.push(key);
-// 一覧を上限で取れなかった回は、「一覧が無い」という食い違いを入れない。
-const kept = patrolFindings(lists, findings);
+// 上限で切れた一覧による「一覧が無い」は、食い違いに入れない。
+const kept = patrolFindings(findings);
 const incomplete = (listsTimedOut(lists) || keyTimedOut) && kept.length === 0;
 
 const result = {

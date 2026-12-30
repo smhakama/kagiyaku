@@ -14,6 +14,8 @@
 //   drip-list    正しい一覧 (/watch/programs.json) の返事を、1 秒に 1 文字ずつ送りつづけて、終わらせない
 //   drip-pubkey  公開鍵 (/api/pubkey) の返事を、同じように終わらせない
 //                (どちらも、見回りが待たされたままにならず、取れなかったものとして机に届くことを見る)
+//   refresh-html / を、題を "taken ran" に変える script を足した画面にすり替え、「すぐ読み込み直す」頭 (Refresh: 0) を付ける。
+//                10 秒の内の 2 度目からは、本物を返す (見回りが、先に見つけた食い違いを、読み込み直しで捨てないかを見る)
 //   noconfig     画面に入れる検査の設定 (/watch-config.mjs) を、「無い」(404) と返す。ほかは変えない
 //                (設定を読み込めない画面が、検査なしで動かないことを見る)
 //
@@ -27,6 +29,8 @@ if (!port || !upstream || !root) {
   process.exit(2);
 }
 const mode = () => (existsSync(`${root}/taken-mode`) ? readFileSync(`${root}/taken-mode`, "utf8").trim() : "off");
+
+let lastRefresh = 0; // refresh-html で、すり替えた画面を最後に返した時刻
 
 async function pass(req, res, change) {
   const chunks = [];
@@ -79,6 +83,15 @@ http.createServer((req, res) => {
     }).catch(() => res.destroy());
   }
   if (m === "stall" && path === "/app.js") return; // 返事をしない
+  if (m === "refresh-html" && path === "/") {
+    const first = Date.now() - lastRefresh > 10000;
+    if (first) lastRefresh = Date.now();
+    if (!first) return pass(req, res).catch(() => res.destroy());
+    return pass(req, res, (body, headers) => {
+      headers.refresh = "0; url=/";
+      return Buffer.concat([body, Buffer.from('<script>document.title = "taken ran"</script>')]);
+    }).catch(() => res.destroy());
+  }
   if ((m === "drip-list" && path === "/watch/programs.json") || (m === "drip-pubkey" && path === "/api/pubkey")) {
     // JSON の前の空白を、少しずつ送りつづける。1 バイトも来ない返事と違って、ブラウザの「返事が無い」の打ち切りに当たらない。
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
