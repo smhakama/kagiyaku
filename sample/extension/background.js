@@ -98,7 +98,9 @@ function onFinding(tabId, origin, shop, state, found) {
   stats.findings++;
   stats.last_findings = [...stats.last_findings, { origin, ...found }].slice(-20);
   state.findings.push(found);
-  if (patrolTabs.has(tabId)) return; // 見回りの結果は、店の机に届ける。
+  // 見回りの結果は、店の机に届ける。店の端末は、見回りのタブのほかで見つけたもの (Firefox が裏で取りに行く縮小図など) も、
+  // 受け口へは送らない (顧客の端末の知らせと混ざるため。Firefox で動かして見つけた)。次の見回りが、机に届ける。
+  if (store !== null || patrolTabs.has(tabId)) return;
   if (!state.reported.has(found.path)) {
     state.reported.add(found.path);
     sendReports(origin, shop, found);
