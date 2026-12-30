@@ -32,6 +32,7 @@ let registry = { shops: {} }; // 手元の登録簿 (registry.json)。店の公�
 let store = null; // 店の端末の設定 (store-terminal.json)。無ければ、顧客の端末として動く。
 const tabs = new Map(); // タブごとの、今の画面の一覧と、見つけた食い違い
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const patrolLoads = new Map(); // 見回りのタブごとの、画面の本体 (main_frame) を取りに行った回数
 const patrolTabs = new Set(); // 見回りで開いたタブ。閉じた後も残す (閉じた後に届く結果を、顧客の画面のものと取り違えないため)
 // 要求ごとの「終わり方」。届ききった (completed) か、途中で打ち切られた (error) か。
 // 打ち切られた要求の中身は、途中までしか無い。それを一覧と比べて、食い違いとして知らせない (Firefox で動かして見つけた)。
@@ -122,7 +123,12 @@ browser.webRequest.onBeforeRequest.addListener((details) => {
   if (isOwnRequest(details, OWN)) return {};
   if (kindOf(details.type, details.url) === null) return {};
   // 画面を開き直すたびに、そのタブの記録を新しくする (ここでだけ行う。後の段で作り直すと、先に見つけた食い違いを捨ててしまう)。
-  if (details.type === "main_frame") tabs.delete(details.tabId);
+  // 見回りのタブでは、新しくしない。すり替えた画面に「すぐ読み込み直す」頭 (Refresh) を付け、2 度目に本物を返す相手に、
+  // 先に見つけた食い違いを消させないためである (Firefox で動かして見つけた)。読み込み直しがあった回は、合った回にしない。
+  if (details.type === "main_frame") {
+    if (patrolTabs.has(details.tabId)) patrolLoads.set(details.tabId, (patrolLoads.get(details.tabId) ?? 0) + 1);
+    else tabs.delete(details.tabId);
+  }
   const ended = watchOutcome(details.requestId);
   const filter = browser.webRequest.filterResponseData(details.requestId);
   const chunks = [];
@@ -216,7 +222,7 @@ browser.webRequest.onHeadersReceived.addListener(async (details) => {
   return { cancel: true };
 }, { urls: URLS }, ["blocking"]);
 
-browser.tabs.onRemoved.addListener((tabId) => { tabs.delete(tabId); inspecting.delete(tabId); });
+browser.tabs.onRemoved.addListener((tabId) => { tabs.delete(tabId); inspecting.delete(tabId); patrolLoads.delete(tabId); });
 
 // 見回り: 店の画面を、ふつうのタブで開く。届いたものは、上の検査がそのまま比べる。
 // 公開鍵は、注文のときにしか取りに行かない画面なので、ここで別に取って比べる。
@@ -290,7 +296,9 @@ async function patrol() {
     // 画面の本文を比べていない回と、読み込みが終わらなかった回は、「合っていた」にしない。
     // 食い違いが 1 つも無ければ、「終わらなかった見回り」として机に届ける (机は、合った回に数えない)。
     // やめた読み込みが 1 つでもあれば、その分は比べていない。
-    const incomplete = !state || !state.mainChecked || !complete || (state.aborted ?? 0) > 0 || unsettled || timedOut || keyTimedOut;
+    // 画面の本体を 2 度以上取りに行った回 (読み込み直しがあった回) も、合った回にしない。
+    const reloaded = (patrolLoads.get(tabId) ?? 0) > 1;
+    const incomplete = !state || !state.mainChecked || !complete || (state.aborted ?? 0) > 0 || unsettled || timedOut || keyTimedOut || reloaded;
     const result = {
       shop: origin, started, at: new Date().toISOString(), ok: findings.length === 0 && !incomplete, incomplete: incomplete && findings.length === 0,
       checked, list_version: lists?.programs?.version ?? 0,

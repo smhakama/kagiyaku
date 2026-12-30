@@ -89,6 +89,7 @@ http.createServer((req, res) => {
     if (!first) return pass(req, res).catch(() => res.destroy());
     return pass(req, res, (body, headers) => {
       headers.refresh = "0; url=/";
+      delete headers["content-security-policy"]; // 乗っ取った者は、読み込みの制限の頭も外せる (外さないと、足した script が動かない)
       return Buffer.concat([body, Buffer.from('<script>document.title = "taken ran"</script>')]);
     }).catch(() => res.destroy());
   }
