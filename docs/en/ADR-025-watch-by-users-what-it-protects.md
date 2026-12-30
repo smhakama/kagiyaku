@@ -38,7 +38,7 @@ This is about the case where only the outward-facing server is taken. The case w
 | | What kind of case | What is lost |
 |---|---|---|
 | Minimum loss | After the swap, the first to open the screen was a person who had installed the browser extension, and accepting orders could be stopped before anyone else entered anything | Names, addresses and contacts: 0 people. The shop loses the sales during the stop and the effort of recovery |
-| Maximum loss (attack on everyone) | The fake was served to everyone | Everyone who used the screen from the swap until accepting orders was stopped |
+| Maximum loss (attack on everyone) | The fake was served to everyone | Everyone who used the screen from the swap until accepting orders was stopped. People who use a swapped screen that remained on their device after the stop, and after resuming, are expected to be added (inferred; the row was corrected on 2026-12-30; the owner decided) |
 | Maximum loss (targeted attack) | The fake was served only to people who have not installed the browser extension | Everyone who was targeted. It cannot be noticed, and there is no upper limit on how long it continues |
 | Maximum loss (the watch itself broken) | One of these was taken: the key that signs the manifests, the common browser extension, the shop registry | Everyone who used the screen before it was noticed. For the common browser extension and the registry, it extends to all registered shops |
 
@@ -54,7 +54,7 @@ In an attack on everyone, the number of people lost comes out roughly as follows
 If we rely only on customer watchers, "time until noticed" has no upper limit. If the browser extension is also installed on a device on the shop's side and the screen is opened at a set interval,
 then in an attack on everyone, the maximum loss is expected to be held to "the patrol interval + the re-check + until stopped" (ADR-026).
 This upper limit does not hold in the case where the shop's device is recognised and served only the correct screen, nor for a targeted attack.
-Found in the review of 2026-12-29: this upper limit also does not hold when the form that never ends the response is continued with matching patrols in between. The swapped screen is also expected to remain on customers' devices after accepting orders is stopped, so the loss does not end at the stop (design skeleton §7 item 40).
+Found in the review of 2026-12-29: this upper limit also does not hold when the form that never ends the response is continued with matching patrols in between. The swapped screen is also expected to remain on customers' devices after accepting orders is stopped, so the loss does not end at the stop (design skeleton §7 item 40). On 2026-12-30 the row of the table above, and the sentence on "what may be written" in §10.1 of the design skeleton, were corrected to match this (the owner).
 
 ## Places not confirmed
 

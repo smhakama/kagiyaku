@@ -35,6 +35,8 @@ When the five are met, the tag `v2.0.0` is made. The reviews are run by the draf
 - A browser extension of distributable quality; the operation of the shop registry and the report intakes.
 - Found in the review of 2026-12-29 and postponed: a form in which the browser extension fetches the manifests ahead of time, or from somewhere other than the shop's server (to make devices with the browser extension harder to recognise); a means of revoking signatures;
   how unfinished patrols are counted; the handling of response headers; a measure to clear what remains on customers' devices when resuming; the browser extension looking at which page a request came from.
+- Postponed by the owner's decision on 2026-12-30: a form that does not put paths missing from the manifest into reports (now the part before `?` is included); a form in which the browser extension does not pass through responses from sites that are not in the registry;
+  separating the credential to stop from the credential to resume; a form that discards only the shipping keys while accepting orders is stopped.
 - A review by an outside expert. Version 2 is also released still described as "a design under consideration".
 - Of "What is not included in Version 1" in ADR-019, the items other than the watch.
 

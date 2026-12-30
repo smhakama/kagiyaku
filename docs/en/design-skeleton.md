@@ -379,13 +379,13 @@ The details were decided in [ADR-028](ADR-028-watch-details-sorted.md) (the draf
 | Minimum protection | Not one part of the watch worked | What is protected is the names, addresses and contacts already held, of people who did not use the page during the swap |
 | Maximum protection | The seal, the browser extension, the reports and the stopping of accepting orders all worked | In addition to the above, for what the browser extension compared, people who have the browser extension, and people who open the page for the first time after accepting orders was stopped (reworded after the review of 2026-12-29; the owner approved) |
 | Minimum loss | The first to open the page was a person with the browser extension, and accepting orders was stopped before anyone else entered data | Names, addresses and contacts: 0 people. The shop loses the sales during the stop and the effort of rebuilding |
-| Maximum loss (attack on everyone) | The fake was served to everyone | Everyone who used the page from the swap until accepting orders was stopped |
+| Maximum loss (attack on everyone) | The fake was served to everyone | Everyone who used the page from the swap until accepting orders was stopped. People who use a swapped page that remained on their device after the stop, and after resuming, are expected to be added (inferred; the row was corrected on 2026-12-30; the owner decided) |
 | Maximum loss (targeted) | The fake was served only to people without the browser extension | Everyone who was targeted. There is no upper limit on how long it continues |
 | Maximum loss (the watch itself is broken) | One of the key that signs the manifest, the common browser extension, or the shop registry was taken | Everyone who used the page before it is noticed |
 
 This table is for the case where only the outward-facing server is taken. The data read by the outward-facing server (D) cannot be protected in any case.
-What may be written goes only as far as "it aims to hold the number of people whose data is stolen to those who used the page before it is noticed and stopped". Do not write "is not stolen", "is always noticed" or "protects everyone".
-Found in the review of 2026-12-29: "until accepting orders is stopped" in the table above is expected not to be the end of the loss. The swapped page may remain on customers' devices after the stop and after resuming (§7 item 40; inferred). When the form that never ends the response is continued, and when the shop's devices are recognised, it does not stop (§7 items 32 and 40).
+What may be written goes only as far as "it aims to bring the number of people whose data is stolen close to the number who used the page before it is noticed and stopped. Even after the stop, people are expected to have data stolen through a page that remained on their device". Do not write "is not stolen", "is always noticed" or "protects everyone".
+Found in the review of 2026-12-29: "until accepting orders is stopped" is expected not to be the end of the loss (on 2026-12-30 the row of the table above and the sentence were corrected to match this; the owner decided). The swapped page may remain on customers' devices after the stop and after resuming (§7 item 40; inferred). When the form that never ends the response is continued, and when the shop's devices are recognised, it does not stop (§7 items 32 and 40).
 
 ### 10.2 What appears
 
@@ -448,7 +448,7 @@ Details (ADR-028):
 | How many patrol devices, and how many means of stopping accepting orders, to have | The shop decides. With only one, the watch stops if that one is blocked |
 | After how many unfinished patrols in a row accepting orders is stopped, and after how many seconds one patrol is cut off | The shop decides (the sample uses 3 times and 15 seconds). If small, it stops easily when the shop's page is merely slow. If large, an attack that never ends the response lasts longer |
 | Whether to let the person order when the in-page check cannot be completed | The shop decides (the sample does not let them order) |
-| After how many matching patrols in a row following a report it is treated as "not reproduced" and passed to staff; the interval of the test reports from the shop's devices | The shop decides (the sample uses 3 times; test reports are not in the sample). The drafter's proposal; not confirmed with the owner |
+| After how many matching patrols in a row following a report it is treated as "not reproduced" and passed to staff; the interval of the test reports from the shop's devices | The shop decides (the sample uses 3 times; test reports are not in the sample). The drafter's proposal; the owner made it a decision on 2026-12-30 |
 | The length of the term of the manifests and of the endorsement that approves the inner key | The shop decides (the sample uses 30 days for the program manifest and 60 days for the endorsement). Because a means of revoking is not decided, this is the upper limit on how long it continues after a key is taken |
 
 The weaknesses are in §7 items 31–40.
