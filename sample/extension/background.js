@@ -5,7 +5,7 @@
 //
 // 検討中の見本であり、専門家の点検を受けていない。比べる決まりは lib/ にある。ここは、ブラウザの口とつなぐだけである。
 // spec: docs/spec/design-skeleton.md §10.2・§10.3
-import { PUBKEY_PATH, afterWithheld, failedFinding, inspect, isOwnRequest, kindOf, listsTimedOut, loadLists, markTimedOut, newReport, patrolFindings, redirectFinding, withTimeout } from "./lib/inspect.mjs";
+import { PUBKEY_PATH, afterWithheld, failedFinding, inspect, isOwnRequest, kindOf, listsTimedOut, loadLists, newReport, patrolFindings, redirectFinding, refreshFinding, withTimeout } from "./lib/inspect.mjs";
 
 // 見本の対象は、この機械の中の店だけである (manifest.json の権限と同じ)。
 const URLS = ["http://127.0.0.1/*", "http://localhost/*"];
@@ -149,7 +149,7 @@ browser.webRequest.onBeforeRequest.addListener((details) => {
       } else {
         const state = stateFor(details.tabId, origin, shop);
         const lists = await state.lists;
-        const found = markTimedOut(lists, await inspect(lists, details.type, details.url, body));
+        const found = await inspect(lists, details.type, details.url, body);
         if (found === null) {
           stats.checked++;
           stats.passed++;
@@ -203,9 +203,10 @@ browser.webRequest.onBeforeSendHeaders.addListener((details) => {
 }, { urls: URLS }, ["blocking", "requestHeaders"]);
 
 // 店が回送 (300 番台) を返したら、先へ進ませない。回送の先は、比べられない所かもしれない。
+// 画面の返事に、読み込み直させる頭 (Refresh) が付いていたときも、同じに扱う (頭は、一覧と比べられない)。
 browser.webRequest.onHeadersReceived.addListener(async (details) => {
   if (isOwnRequest(details, OWN)) return {};
-  const found = redirectFinding(details.type, details.url, details.statusCode);
+  const found = redirectFinding(details.type, details.url, details.statusCode) ?? refreshFinding(details.type, details.url, details.responseHeaders);
   if (found === null) return {};
   await ready;
   const origin = new URL(details.url).origin;
@@ -220,7 +221,7 @@ browser.webRequest.onHeadersReceived.addListener(async (details) => {
   cancelled.add(details.requestId);
   setTimeout(() => cancelled.delete(details.requestId), 60000);
   return { cancel: true };
-}, { urls: URLS }, ["blocking"]);
+}, { urls: URLS }, ["blocking", "responseHeaders"]);
 
 browser.tabs.onRemoved.addListener((tabId) => { tabs.delete(tabId); inspecting.delete(tabId); patrolLoads.delete(tabId); });
 
@@ -254,16 +255,6 @@ async function patrol() {
     // 本文が届かず、タブの記録が無い回も、一覧は自分で取って、公開鍵を正しく比べる
     // (一覧なしで比べると、店の返事が遅いだけで「一覧が無い」という食い違いになり、受付を止めてしまう。Firefox で動かして見つけた)。
     const lists = state ? await state.lists : await loadLists(fetchJson, origin, shop.root_public_key, Date.now());
-    // 比べている途中の応答が終わるのを待つ (一覧が遅いと、見つけた食い違いが、まだ記録に入っていないことがある。2026-12-30 の点検)。
-    const settleBy = Date.now() + SETTLE_MS;
-    while ((inspecting.get(tabId) ?? 0) > 0 && Date.now() < settleBy) await sleep(100);
-    const unsettled = (inspecting.get(tabId) ?? 0) > 0;
-    state = tabs.get(tabId) ?? state;
-    // 上限で切れた一覧による「一覧が無い」は、食い違いに入れず、「終わらなかった見回り」にする (印は、比べた一覧ごとに付いている)。
-    const all = state ? [...state.findings] : [];
-    const findings = patrolFindings(all);
-    const timedOut = listsTimedOut(lists) || findings.length !== all.length;
-    let checked = state ? state.checked : 0;
     // 公開鍵は、取れなかったときも食い違いにする (裏の要求だけを切られても、画面で見つけた食い違いを捨てない)。
     // 上限で切れたときだけは、食い違いにせず、「終わらなかった見回り」にする。
     let key;
@@ -273,13 +264,24 @@ async function patrol() {
         const response = await fetch(origin + PUBKEY_PATH, { cache: "no-store", credentials: "omit", redirect: "error", signal });
         return new Uint8Array(await response.arrayBuffer());
       });
-      key = markTimedOut(lists, await inspect(lists, "xmlhttprequest", origin + PUBKEY_PATH, body));
+      key = await inspect(lists, "xmlhttprequest", origin + PUBKEY_PATH, body);
     } catch (e) {
       if (e?.name === "TimeoutError") keyTimedOut = true;
       else key = failedFinding("pubkey", PUBKEY_PATH);
     }
     // 公開鍵の一覧が上限で切れていた回は、公開鍵を比べていない。食い違いにも、合った回にも数えない。
     if (key?.timedOut) { key = null; keyTimedOut = true; }
+    // 比べている途中の応答が終わるのを待つ (一覧が遅いと、見つけた食い違いが、まだ記録に入っていないことがある。2026-12-30 の点検)。
+    // タブの記録は、公開鍵を取った後で読む (公開鍵を待っているあいだに入った食い違いを、結果から落とさないため。2026-12-30 の点検)。
+    const settleBy = Date.now() + SETTLE_MS;
+    while ((inspecting.get(tabId) ?? 0) > 0 && Date.now() < settleBy) await sleep(100);
+    const unsettled = (inspecting.get(tabId) ?? 0) > 0;
+    state = tabs.get(tabId) ?? state;
+    // 上限で切れた一覧による「一覧が無い」は、食い違いに入れず、「終わらなかった見回り」にする (印は、比べた一覧ごとに付いている)。
+    const all = state ? [...state.findings] : [];
+    const findings = patrolFindings(all);
+    const timedOut = listsTimedOut(lists) || findings.length !== all.length;
+    let checked = state ? state.checked : 0;
     if (!keyTimedOut) {
       checked++;
       stats.checked++;

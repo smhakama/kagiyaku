@@ -12,10 +12,9 @@ const PROGRAM_TYPES = new Set(["main_frame", "sub_frame", "script", "stylesheet"
 // 画面のスクリプトが fetch で取るもの。一覧と公開鍵は、この種類のときだけ、別の扱いにする。
 const DATA_TYPES = new Set(["xmlhttprequest"]);
 
-// loadLists は、店から 2 つの一覧を取り、登録簿の公開鍵で確かめる。
-// 取れない・署名が合わない・期限が切れているときは、その一覧を null にし、理由を error に入れる (止める側に倒す)。
 // withTimeout は、run(signal) を、上限つきで動かす。上限で切れたら、名前が "TimeoutError" の誤りにする。
 // ブラウザが投げる誤りの名前には頼らない (本文を読んでいる途中で切れたときの名前が、ブラウザによって違う見込みのため)。
+// 抜けるときは、どの抜け方でも、要求を打ち切る (誤りで抜けた返事の本文を、開いたままにしない。読み終えた後なら、何も起きない)。
 export async function withTimeout(ms, run) {
   const controller = new AbortController();
   let fired = false;
@@ -27,6 +26,7 @@ export async function withTimeout(ms, run) {
     throw e;
   } finally {
     clearTimeout(timer);
+    controller.abort(); // 守り:抜けた後に残った本文を打ち切る
   }
 }
 
@@ -42,18 +42,14 @@ export function listsTimedOut(lists) {
   return lists?.programsError === "timeout" || lists?.pubkeysError === "timeout";
 }
 
-// markTimedOut は、「一覧が無い」という食い違いに、その一覧が上限で切れていたかの印を付ける (比べた、その一覧で見る)。
-export function markTimedOut(lists, found) {
-  if (found?.kind !== "list_invalid" || !listsTimedOut(lists)) return found; // 守り:取れなかった回の「一覧が無い」には印を付けない
-  return { ...found, timedOut: true };
-}
-
 // patrolFindings は、見回りの結果に入れる食い違いを返す。上限で切れた一覧による「一覧が無い」は、入れない
 // (遅いだけで、見回り 1 回で受付を止めないため。その回は「終わらなかった見回り」になる)。ほかの食い違いは、捨てない。
 export function patrolFindings(findings) {
   return findings.filter((f) => f.timedOut !== true); // 守り:上限で切れた回でも、ほかの食い違いは捨てない
 }
 
+// loadLists は、店から 2 つの一覧を取り、登録簿の公開鍵で確かめる。
+// 取れない・署名が合わない・期限が切れているときは、その一覧を null にし、理由を error に入れる (止める側に倒す)。
 export async function loadLists(fetchJson, origin, rootPublicKey, now) {
   const lists = { programs: null, pubkeys: null, programsError: null, pubkeysError: null };
   try {
@@ -96,6 +92,18 @@ export function redirectFinding(type, url, statusCode) {
   return { kind: "not_listed", path: u.pathname + u.search, sha256: "", list_version: 0 };
 }
 
+// refreshFinding は、画面 (main_frame・sub_frame) の返事に、読み込み直させる頭 (Refresh) が付いていたときの食い違いを作る。
+// 頭は、一覧と比べられない。正しい本文にこの頭を付けて、数秒後に別の中身へ移らせる相手を、通さないためである
+// (見回りは、画面を読み終えるとタブを閉じるので、遅らせた読み込み直しを見ない。2026-12-30 の点検)。
+// 見本の店は、この頭を使わないものとして、回送と同じに、止める側に倒す。
+const DOCUMENT_TYPES = new Set(["main_frame", "sub_frame"]);
+export function refreshFinding(type, url, headers) {
+  if (!DOCUMENT_TYPES.has(type)) return null;
+  if (!(headers ?? []).some((header) => String(header?.name).toLowerCase() === "refresh")) return null; // 守り:読み込み直させる頭を食い違いにする
+  const u = new URL(url);
+  return { kind: "not_listed", path: u.pathname + u.search, sha256: "", list_version: 0 };
+}
+
 // afterWithheld は、食い違いの候補の中身を渡さなかった後に、その要求の終わり方を見て、どう扱うかを返す。
 //   "ignore" = 知らせない。利用者が自分で読み込みをやめた (別の所へ移る・読み込み直す・中止) か、拡張が自分で取り消した要求。
 //              途中までの中身を一覧と比べても、食い違いとは言えない。
@@ -117,6 +125,13 @@ function finding(kind, path, sha256, lists) {
   return { kind, path, sha256, list_version: lists.programs?.version ?? 0 };
 }
 
+// listInvalid は、「一覧が無い」という食い違いを作る。比べるのに使う、その一覧が、上限で切れていたときだけ、印 (timedOut) を付ける
+// (もう片方の一覧が切れていても、この一覧が取れなかった・署名が合わなかったのなら、遅いだけとは扱わない。2026-12-30 のレビュー)。
+function listInvalid(path, sha256, lists, error) {
+  const found = finding("list_invalid", path, sha256, lists);
+  return error === "timeout" ? { ...found, timedOut: true } : found; // 守り:比べた一覧が上限で切れたときだけ印を付ける
+}
+
 // inspect は、応答 1 つを比べる。合えば null、合わなければ食い違い { kind, path, sha256, list_version } を返す。
 export async function inspect(lists, type, url, body) {
   const kind = kindOf(type, url);
@@ -126,11 +141,11 @@ export async function inspect(lists, type, url, body) {
   const path = u.pathname + u.search;
   const hash = await sha256Hex(body);
   if (kind === "program") {
-    if (!lists.programs) return finding("list_invalid", path, hash, lists); // 守り:一覧が無ければ止める側に倒す
+    if (!lists.programs) return listInvalid(path, hash, lists, lists.programsError); // 守り:一覧が無ければ止める側に倒す
     const result = checkProgram(lists.programs, path, hash);
     return result ? finding(result, path, hash, lists) : null;
   }
-  if (!lists.pubkeys) return finding("list_invalid", path, hash, lists); // 守り:公開鍵の一覧が無ければ止める側に倒す
+  if (!lists.pubkeys) return listInvalid(path, hash, lists, lists.pubkeysError); // 守り:公開鍵の一覧が無ければ止める側に倒す
   let key;
   try {
     key = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));

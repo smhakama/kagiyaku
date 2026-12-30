@@ -16,6 +16,8 @@
 //                (どちらも、見回りが待たされたままにならず、取れなかったものとして机に届くことを見る)
 //   refresh-html / を、題を "taken ran" に変える script を足した画面にすり替え、「すぐ読み込み直す」頭 (Refresh: 0) を付ける。
 //                10 秒の内の 2 度目からは、本物を返す (見回りが、先に見つけた食い違いを、読み込み直しで捨てないかを見る)
+//   refresh-late / を、本物の本文のまま、「5 秒後に読み込み直す」頭 (Refresh: 5) を付けて返す。15 秒の内の 2 度目からは、
+//                題を "taken ran" に変える script を足した画面を返す (頭を比べない見張りが、遅らせた読み込み直しを見逃さないかを見る)
 //   noconfig     画面に入れる検査の設定 (/watch-config.mjs) を、「無い」(404) と返す。ほかは変えない
 //                (設定を読み込めない画面が、検査なしで動かないことを見る)
 //
@@ -31,6 +33,7 @@ if (!port || !upstream || !root) {
 const mode = () => (existsSync(`${root}/taken-mode`) ? readFileSync(`${root}/taken-mode`, "utf8").trim() : "off");
 
 let lastRefresh = 0; // refresh-html で、すり替えた画面を最後に返した時刻
+let lastLate = 0; // refresh-late で、読み込み直させる頭を最後に付けた時刻
 
 async function pass(req, res, change) {
   const chunks = [];
@@ -90,6 +93,15 @@ http.createServer((req, res) => {
     return pass(req, res, (body, headers) => {
       headers.refresh = "0; url=/";
       delete headers["content-security-policy"]; // 乗っ取った者は、読み込みの制限の頭も外せる (外さないと、足した script が動かない)
+      return Buffer.concat([body, Buffer.from('<script>document.title = "taken ran"</script>')]);
+    }).catch(() => res.destroy());
+  }
+  if (m === "refresh-late" && path === "/") {
+    const first = Date.now() - lastLate > 15000;
+    if (first) lastLate = Date.now();
+    return pass(req, res, (body, headers) => {
+      if (first) { headers.refresh = "5; url=/"; return body; } // 本文は、本物のまま
+      delete headers["content-security-policy"];
       return Buffer.concat([body, Buffer.from('<script>document.title = "taken ran"</script>')]);
     }).catch(() => res.destroy());
   }

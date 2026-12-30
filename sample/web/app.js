@@ -33,6 +33,7 @@ async function requestJson(path, options) {
     throw error;
   } finally {
     clearTimeout(timer);
+    controller.abort(); // 誤りで抜けた返事の本文を、開いたままにしない (読み終えた後なら、何も起きない)
   }
 }
 

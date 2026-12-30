@@ -70,6 +70,7 @@ export function createWatch({ origin, config, fetchFn, now = () => Date.now(), t
       return null; // 守り:取りに行けなかっただけのものを食い違いとして知らせない
     } finally {
       clearTimeout(timer);
+      controller.abort(); // 読まずに抜けた返事の本文を、開いたままにしない (読み終えた後なら、何も起きない)
     }
   }
   const asJson = (bytes) => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));

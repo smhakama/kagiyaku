@@ -244,6 +244,13 @@ for mode in drip-list drip-pubkey; do
 done
 ok "一覧・公開鍵の返事を終わらせない形: 見回りは待たされたままにならず、終わらなかった見回りとして届き、3 回つづくと受付が止まった"
 
+# --- 6e. 正しい本文に、読み込み直させる頭 (Refresh) を付けた形は、食い違いになる (2026-12-30 の点検) ---
+# 頭は、一覧と比べられない。見回りの代わりの道具で見る (拡張の側は、Firefox でしか見られない)。
+sleep 1 # 再開と同じ秒に入らないようにする
+scripts/watch-swap.sh "$ROOT" refresh-late >/dev/null
+expect_halt "正しい本文に、読み込み直させる頭を付けた形" not_listed
+resume
+
 # --- 7. 元に戻した後は、見回りが合う (差し替えを外せば、食い違いが出つづけないこと) ---
 out="$(patrol)"
 grep -q '"ok":true' <<<"$out" || fail "元に戻した後の見回りが合わない ($out)"

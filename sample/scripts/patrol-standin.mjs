@@ -6,7 +6,7 @@
 //   合言葉は、環境変数 KY_PATROL_TOKEN から読む。KY_PATROL_FETCH_MS は、一覧と公開鍵を取りに行く 1 回の上限 (既定は、拡張と同じ 10 秒。確認を短くするためにだけ変える)。
 //  --clock-add-days は、端末の時計を先へ進めたと見立てる (期限切れの確認用)。
 import { readFileSync } from "node:fs";
-import { PUBKEY_PATH, failedFinding, inspect, listsTimedOut, loadLists, markTimedOut, patrolFindings, withTimeout } from "../extension/lib/inspect.mjs";
+import { PUBKEY_PATH, failedFinding, inspect, listsTimedOut, loadLists, patrolFindings, refreshFinding, withTimeout } from "../extension/lib/inspect.mjs";
 
 const [shop, registryPath, deskUrl, ...rest] = process.argv.slice(2);
 const addDays = rest[0] === "--clock-add-days" ? Number(rest[1]) : 0;
@@ -28,8 +28,10 @@ function fetchJson(url) {
     return await response.json();
   });
 }
-async function body(path) {
-  return new Uint8Array(await (await fetch(shop + path, { cache: "no-store" })).arrayBuffer());
+// take は、画面のファイルを 1 つ取り、中身と、応答の頭を返す。
+async function take(path) {
+  const response = await fetch(shop + path, { cache: "no-store" });
+  return { bytes: new Uint8Array(await response.arrayBuffer()), headers: [...response.headers].map(([name, value]) => ({ name, value })) };
 }
 const typeOf = (path) => (path === "/" ? "main_frame" : path.endsWith(".css") ? "stylesheet" : "script");
 
@@ -39,7 +41,9 @@ const paths = lists.programs ? Object.keys(lists.programs.files) : ["/"];
 const findings = [];
 let checked = 0;
 for (const path of paths) {
-  const found = markTimedOut(lists, await inspect(lists, typeOf(path), shop + path, await body(path)));
+  const { bytes, headers } = await take(path);
+  // 画面の返事に、読み込み直させる頭 (Refresh) が付いていたら、食い違いにする (拡張と同じ)。
+  const found = refreshFinding(typeOf(path), shop + path, headers) ?? (await inspect(lists, typeOf(path), shop + path, bytes));
   checked++;
   if (found) findings.push(found);
 }
@@ -51,7 +55,7 @@ try {
     const response = await fetch(shop + PUBKEY_PATH, { cache: "no-store", signal });
     return new Uint8Array(await response.arrayBuffer());
   });
-  key = markTimedOut(lists, await inspect(lists, "xmlhttprequest", shop + PUBKEY_PATH, bytes));
+  key = await inspect(lists, "xmlhttprequest", shop + PUBKEY_PATH, bytes);
 } catch (e) {
   if (e?.name === "TimeoutError") keyTimedOut = true;
   else key = failedFinding("pubkey", PUBKEY_PATH);
