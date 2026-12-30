@@ -184,6 +184,13 @@ browser.webRequest.onBeforeRequest.addListener((details) => {
   return {};
 }, { urls: URLS }, ["blocking"]);
 
+// 受け口へ送る知らせから、送り元の頭 (Origin) を外す。Firefox は、拡張の裏の画面からの POST に、入れた端末ごとに違う番号の付いた
+// Origin: moz-extension://… を付ける。付いたままだと、受け口が、同じ端末の知らせを結び付けられる (Firefox で動かして見つけた)。
+browser.webRequest.onBeforeSendHeaders.addListener((details) => {
+  if (!isOwnRequest(details, OWN) || details.method !== "POST" || !new URL(details.url).pathname.endsWith("/reports")) return {};
+  return { requestHeaders: details.requestHeaders.filter((header) => header.name.toLowerCase() !== "origin") };
+}, { urls: URLS }, ["blocking", "requestHeaders"]);
+
 // 店が回送 (300 番台) を返したら、先へ進ませない。回送の先は、比べられない所かもしれない。
 browser.webRequest.onHeadersReceived.addListener(async (details) => {
   if (isOwnRequest(details, OWN)) return {};

@@ -14,12 +14,20 @@ const form = document.getElementById("order-form");
 const message = document.getElementById("message");
 const submitButton = document.getElementById("submit-button");
 
+// 返事を待つ上限。返事を終わらせない相手に、画面が「封をして送っています。」のままにされないようにする (Firefox で動かして見つけた)。
+const REQUEST_MS = 15000;
+
 async function requestJson(path, options) {
-  const response = await fetch(path, options);
-  if (!response.ok) {
-    throw new Error(`サーバーが ${response.status} を返しました`);
+  try {
+    const response = await fetch(path, { ...options, signal: AbortSignal.timeout(REQUEST_MS) });
+    if (!response.ok) {
+      throw new Error(`サーバーが ${response.status} を返しました`);
+    }
+    return await response.json();
+  } catch (error) {
+    if (error?.name === "TimeoutError") throw new Error("サーバーの返事が、決めた時間の内に終わりませんでした");
+    throw error;
   }
-  return response.json();
 }
 
 // 封の中身は、発送のときに内側で確かめられる。そこではじかれる入力は、送る前に知らせる。
