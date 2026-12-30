@@ -274,6 +274,14 @@ func TestHaltIsSentAgainWhenFrontMarkDisappears(t *testing.T) {
 	}
 	w.poll()
 	w.assertHalted(true)
+	w.poll() // 札がある回は、止め直しとして記録しない
+	raw, err := os.ReadFile(filepath.Join(w.cfg.DataDir, "events.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(raw), `"type":"halt_front_again"`); n != 1 {
+		t.Fatalf("止め直しの記録が %d 件 (1 件のはず)", n)
+	}
 }
 
 // 1 度届いた後に、手前の入口に届かなくなったら、「届いている」のままにしない。

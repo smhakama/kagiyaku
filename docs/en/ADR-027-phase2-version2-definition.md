@@ -36,7 +36,7 @@ When the five are met, the tag `v2.0.0` is made. The reviews are run by the draf
 - Found in the review of 2026-12-29 and postponed: a form in which the browser extension fetches the manifests ahead of time, or from somewhere other than the shop's server (to make devices with the browser extension harder to recognise); a means of revoking signatures;
   how unfinished patrols are counted; the handling of response headers; a measure to clear what remains on customers' devices when resuming; the browser extension looking at which page a request came from.
 - Postponed by the owner's decision on 2026-12-30: a form that does not put paths missing from the manifest into reports (now the part before `?` is included); a form in which the browser extension does not pass through responses from sites that are not in the registry;
-  separating the credential to stop from the credential to resume; a form that discards only the shipping keys while accepting orders is stopped.
+  separating the credential to stop from the credential to resume; a form that discards only the shipping keys while accepting orders is stopped; a form in which the desk accepts patrol results even while it waits for a reply from an intake.
 - A review by an outside expert. Version 2 is also released still described as "a design under consideration".
 - Of "What is not included in Version 1" in ADR-019, the items other than the watch.
 
@@ -49,5 +49,6 @@ When the five are met, the tag `v2.0.0` is made. The reviews are run by the draf
 
 - Even in Version 2, who holds the common browser extension and the shop registry is not decided. Even if the sample runs, it cannot show that there is a form usable by a real shop.
 - The sample's browser extension is for showing the mechanism; the differences between browsers and the behaviour on smartphones are expected not to be verified.
+  2026-12-30: they were not verified. The sample has only been run on one version of Firefox. The points that were not verified (other browsers such as Chrome; smartphones) are counted among the "accepted weaknesses" of condition 1 (the owner).
 
 Remaining work = `PROGRESS.md`, `ROADMAP.md`

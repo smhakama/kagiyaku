@@ -2,6 +2,7 @@
 
 These are English translations made on 2026-12-29 by the AI assistant that drafted the documents.
 The Japanese versions are the source. Where the two differ, the Japanese version is correct.
+The wording is not fully uniform across the translated files: the same Japanese word is rendered as "screen" in some files and "page" in others, and some section headings use different words for the same heading. The meaning is the same. This is left as it is (the owner's decision, 2026-12-30).
 
 Everything described is a design under consideration and has not been reviewed by a human expert.
 

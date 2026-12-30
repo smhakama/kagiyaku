@@ -227,6 +227,16 @@ func (d *Desk) haltLocked(ctx context.Context, reason string) error {
 	}
 	// 手前の入口には、届いた後も、呼ばれるたびに送り直す (札を置くだけなので、何度送っても同じ)。
 	// 1 度届いた後に、手前の札が消えること (置き場の作り直し・入口の入れ替え・止める合言葉での再開) があるためである。
+	// 届いているはずの札が消えていたら、止め直したことを記録に残す (誰かが、手前の入口だけを再開した跡である)。
+	if d.state.FrontHalted {
+		var front struct {
+			Halted *bool `json:"halted"`
+		}
+		raw, err := d.call(ctx, http.MethodGet, d.cfg.FrontURL+"/front-admin/state", d.cfg.HaltToken)
+		if err == nil && json.Unmarshal(raw, &front) == nil && front.Halted != nil && !*front.Halted { // 守り:止め直したことを記録に残す
+			d.record(event{Type: "halt_front_again", Detail: "手前の入口の札が消えていたので、止め直した"})
+		}
+	}
 	if _, err := d.call(ctx, http.MethodPost, d.cfg.FrontURL+"/front-admin/halt", d.cfg.HaltToken); err != nil {
 		d.record(event{Type: "halt_front_failed", Detail: err.Error()})
 		d.state.FrontHalted = false // 守り:届かなくなったら、届いている扱いにしない
