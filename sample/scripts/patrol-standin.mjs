@@ -17,6 +17,7 @@ if (!shop || !registryPath || !deskUrl || !token || Number.isNaN(addDays)) {
 const entry = JSON.parse(readFileSync(registryPath, "utf8")).shops[shop];
 if (!entry) throw new Error("登録簿に、この店が無い");
 const now = Date.now() + addDays * 24 * 3600 * 1000;
+const started = new Date().toISOString();
 
 async function fetchJson(url) {
   const response = await fetch(url, { cache: "no-store" });
@@ -43,7 +44,7 @@ checked++;
 if (key) findings.push(key);
 
 const result = {
-  shop, at: new Date().toISOString(), ok: findings.length === 0, checked, list_version: lists.programs?.version ?? 0,
+  shop, started, at: new Date().toISOString(), ok: findings.length === 0, checked, list_version: lists.programs?.version ?? 0,
   findings: findings.slice(0, 50).map(({ kind, path, sha256 }) => ({ kind, path, sha256 })),
 };
 const posted = await fetch(deskUrl + "/patrol", {

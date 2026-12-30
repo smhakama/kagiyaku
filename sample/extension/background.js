@@ -199,6 +199,7 @@ async function patrol() {
     const origin = store.shop;
     const shop = registry.shops[origin];
     if (!shop) throw new Error("登録簿に、見回る店が無い");
+    const started = new Date().toISOString(); // 机は、再開より前に始まった見回りを数えない
     const tab = await browser.tabs.create({ url: "about:blank", active: false });
     tabId = tab.id;
     patrolTabs.add(tabId);
@@ -241,7 +242,7 @@ async function patrol() {
     // やめた読み込みが 1 つでもあれば、その分は比べていない。
     const incomplete = !state || !state.mainChecked || !complete || (state.aborted ?? 0) > 0;
     const result = {
-      shop: origin, at: new Date().toISOString(), ok: findings.length === 0 && !incomplete, incomplete: incomplete && findings.length === 0,
+      shop: origin, started, at: new Date().toISOString(), ok: findings.length === 0 && !incomplete, incomplete: incomplete && findings.length === 0,
       checked, list_version: lists?.programs?.version ?? 0,
       findings: findings.slice(0, MAX_PATROL_FINDINGS).map(({ kind, path, sha256 }) => ({ kind, path: path.slice(0, 300), sha256 })),
     };

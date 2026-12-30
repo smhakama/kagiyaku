@@ -64,8 +64,10 @@ type Finding struct {
 }
 
 // Patrol は、店の端末の見回り 1 回の結果。Checked は、比べたものの数。
+// Started は、見回りを始めた時刻 (店の端末の時計)。At は、終わった時刻。机は、2 つの差 (かかった時間) だけを使う。Started の無い結果は、At で比べる。
 type Patrol struct {
 	Shop        string    `json:"shop"`
+	Started     time.Time `json:"started"`
 	At          time.Time `json:"at"`
 	OK          bool      `json:"ok"`
 	Incomplete  bool      `json:"incomplete"` // 画面の読み込みが終わらなかった・本文を比べられなかった (食い違いは見つけていない)
@@ -88,6 +90,8 @@ type State struct {
 	PendingTotal      int            `json:"pending_total"`      // 見直しに入ってからの、合った見回りの数 (知らせが来つづけても増える)
 	PatrolsIncomplete int            `json:"patrols_incomplete"` // 終わらなかった見回りの数
 	IncompleteRun     int            `json:"incomplete_run"`     // 終わらなかった見回りが、つづいている回数
+	PatrolsStale      int            `json:"patrols_stale"`      // 再開より前に始まっていたので、数えなかった見回りの数
+	ResumedAt         time.Time      `json:"resumed_at"`         // 最後に再開した時刻 (机の時計)
 	Cursors           map[string]int `json:"cursors,omitempty"`
 	SeenReportID      []string       `json:"seen_report_ids,omitempty"`
 }
@@ -292,6 +296,19 @@ func (d *Desk) TakePatrol(ctx context.Context, p Patrol) error {
 		return errors.New("watchdesk: 見回りの結果の形が正しくない")
 	}
 	d.record(event{Type: "patrol", Patrol: &p})
+	// 止めている間に始まった見回りは、手前の入口の「止めています」の画面を見ている。再開の後に届いても、数えない (記録には残す)。
+	// 始めた時刻は、机の時計で数え直す (届いた時刻から、かかった時間を引く)。店の端末の時計が、机とずれていても、変わらない。
+	// 届くのが遅れた分は、始めた時刻が後ろにずれるので、数える側 (止まる側) に倒れる。
+	// 始めた時刻の無い結果 (古い形) は、終わった時刻をそのまま使う (店の端末の時計なので、ずれの分だけ狂う)。
+	began := p.At
+	if !p.Started.IsZero() { // 守り:かかった時間は机の時計で数え直す
+		began = d.cfg.Now().Add(-p.At.Sub(p.Started))
+	}
+	if began.Before(d.state.ResumedAt) { // 守り:再開より前に始まった見回りを数えない
+		d.state.PatrolsStale++
+		d.record(event{Type: "stale", Detail: "再開より前に始まった見回りなので、数えない"})
+		return d.save()
+	}
 	// 終わらなかった見回りは、合ったとも、食い違ったとも数えない。決めた回数つづいたら、受付を止める。
 	// すり替えた画面を全部送って、返事を終わらせない攻撃は、比べる所まで進ませないので、ここでしか止められない。
 	// 店の画面が遅いだけのときも止まる (店の端末から開けない状態が、つづいているとき)。
@@ -331,6 +348,7 @@ func (d *Desk) TakePatrol(ctx context.Context, p Patrol) error {
 func (d *Desk) Resume(ctx context.Context) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	wasHalted := d.state.Halted
 	if _, err := d.call(ctx, http.MethodPost, d.cfg.FrontURL+"/front-admin/resume", d.cfg.HaltToken); err != nil {
 		return err
 	}
@@ -341,6 +359,9 @@ func (d *Desk) Resume(ctx context.Context) error {
 	}
 	d.state.Halted, d.state.FrontHalted, d.state.Pending = false, false, false
 	d.state.HaltReason, d.state.CleanCount, d.state.PendingTotal, d.state.IncompleteRun = "", 0, 0, 0
+	if wasHalted { // 守り:止めていないときの再開で時刻を進めない
+		d.state.ResumedAt = d.cfg.Now() // 守り:再開の時刻を覚える
+	}
 	d.record(event{Type: "resume", Detail: "人の操作"})
 	return d.save()
 }
