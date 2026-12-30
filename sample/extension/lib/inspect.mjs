@@ -100,8 +100,8 @@ export async function inspect(lists, type, url, body) {
   return checkPubKey(lists.pubkeys, key?.key_id, "shipping", key?.public_key) ? finding("pubkey", path, hash, lists) : null;
 }
 
-// newReport は、受け口へ送る知らせを作る。載せるのは、食い違ったファイルの名前・ハッシュ・一覧の版・時刻と、
-// 重なりを除くための番号だけである。注文の中身と、見た画面の履歴は載せない。
+// newReport は、受け口へ送る知らせを作る。載せるのは、店の宛先・食い違いの種類・道 (? より前)・ハッシュ・一覧の版・時刻と、
+// 重なりを除くための番号である。一覧に無い道を開いたときは、その道と、返事のハッシュが載る。
 export function newReport(shop, found, now) {
   const id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
   // 道が長すぎるか、受け口が受けない文字を含むときは、道を載せない (知らせそのものを落とさないため)。

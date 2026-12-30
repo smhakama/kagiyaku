@@ -3,9 +3,10 @@
 // 画面が後から読み込むもの (足されたスクリプト) は見ない。設計の「店の端末」の確認には数えない。
 //
 // 使い方: node scripts/patrol-standin.mjs <店> <登録簿のファイル> <机の URL> [--clock-add-days N]
-//   合言葉は、環境変数 KY_PATROL_TOKEN から読む。--clock-add-days は、端末の時計を先へ進めたと見立てる (期限切れの確認用)。
+//   合言葉は、環境変数 KY_PATROL_TOKEN から読む。KY_PATROL_FETCH_MS は、一覧と公開鍵を取りに行く 1 回の上限 (既定は、拡張と同じ 10 秒。確認を短くするためにだけ変える)。
+//  --clock-add-days は、端末の時計を先へ進めたと見立てる (期限切れの確認用)。
 import { readFileSync } from "node:fs";
-import { PUBKEY_PATH, inspect, loadLists } from "../extension/lib/inspect.mjs";
+import { PUBKEY_PATH, failedFinding, inspect, loadLists } from "../extension/lib/inspect.mjs";
 
 const [shop, registryPath, deskUrl, ...rest] = process.argv.slice(2);
 const addDays = rest[0] === "--clock-add-days" ? Number(rest[1]) : 0;
@@ -19,8 +20,9 @@ if (!entry) throw new Error("登録簿に、この店が無い");
 const now = Date.now() + addDays * 24 * 3600 * 1000;
 const started = new Date().toISOString();
 
+const FETCH_MS = Number(process.env.KY_PATROL_FETCH_MS ?? 10000);
 async function fetchJson(url) {
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(FETCH_MS) });
   if (!response.ok) throw new Error("status " + response.status);
   return response.json();
 }
@@ -39,7 +41,14 @@ for (const path of paths) {
   checked++;
   if (found) findings.push(found);
 }
-const key = await inspect(lists, "xmlhttprequest", shop + PUBKEY_PATH, await body(PUBKEY_PATH));
+// 公開鍵は、取れなかったとき (返事が終わらないときを含む) も食い違いにする (拡張と同じ)。
+let key;
+try {
+  const response = await fetch(shop + PUBKEY_PATH, { cache: "no-store", signal: AbortSignal.timeout(FETCH_MS) });
+  key = await inspect(lists, "xmlhttprequest", shop + PUBKEY_PATH, new Uint8Array(await response.arrayBuffer()));
+} catch {
+  key = failedFinding("pubkey", PUBKEY_PATH);
+}
 checked++;
 if (key) findings.push(key);
 

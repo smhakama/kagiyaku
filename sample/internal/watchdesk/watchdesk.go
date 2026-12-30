@@ -298,6 +298,9 @@ func (d *Desk) takeLocked(report receiver.Report, from string) {
 	}
 }
 
+// maxPatrolTook は、見回り 1 回の長さとして信じる上限。これより長いと言う結果は、再開より前に始まったものとして捨てない。
+const maxPatrolTook = 10 * time.Minute
+
 // TakePatrol は、店の端末の見回りの結果を受ける。
 func (d *Desk) TakePatrol(ctx context.Context, p Patrol) error {
 	d.mu.Lock()
@@ -312,7 +315,12 @@ func (d *Desk) TakePatrol(ctx context.Context, p Patrol) error {
 	// 始めた時刻の無い結果 (古い形) は、終わった時刻をそのまま使う (店の端末の時計なので、ずれの分だけ狂う)。
 	began := p.At
 	if !p.Started.IsZero() { // 守り:かかった時間は机の時計で数え直す
-		began = d.cfg.Now().Add(-p.At.Sub(p.Started))
+		took := p.At.Sub(p.Started)
+		// 負の長さ (端末の時計が途中で戻された) と、見回りとしては長すぎる長さは、信じない。届いた時に始まったものとして、数える。
+		if took < 0 || took > maxPatrolTook { // 守り:長すぎる見回りの長さを信じない
+			took = 0
+		}
+		began = d.cfg.Now().Add(-took)
 	}
 	if began.Before(d.state.ResumedAt) { // 守り:再開より前に始まった見回りを数えない
 		d.state.PatrolsStale++

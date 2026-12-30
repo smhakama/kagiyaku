@@ -315,8 +315,10 @@ Items 31–40 are the weaknesses of §10 (Watch. Phase 2) (ADR-025, ADR-026, ADR
     If the credential between the shop's device and the desk is taken, it can be used not only to stop the shop with false patrols but also to insert matching patrols so that it is not stopped.
     Found in the second and third reviews (`docs/research/review-round2-20261229.md`, Japanese):
     **The "file name" carried in a report is, for a path that is not in the manifest, the very path the person opened.** In a shop that puts numbers or tokens in paths, these reach the intakes (the query string is not carried). "The history of pages viewed is not sent" in §10.3 does not hold in this case.
-    In the sample, the credential for stopping and the credential for resuming are not separated (a candidate for Phase 3; ADR-027). While the monthly key is being switched, there is a time in which the public key and the public-key manifest do not match, and accepting orders may stop by mistake (carrying both the old and the new in the manifest is not decided).
+    In the sample, the credential for stopping and the credential for resuming are not separated (a candidate for Phase 3; ADR-027). While the monthly key is being switched, there is a time in which the public key and the public-key manifest do not match, and accepting orders may stop by mistake (carrying both the old and the new in the manifest is postponed; a candidate for Phase 3; the owner, 2026-12-30).
     While accepting orders is stopped, the sample does not run the key-discarding check either (shipping keys whose term has come also remain until resuming).
+    Found in the fourth review of 2026-12-30: when the response for a manifest or for the public key is sent little by little and never ended, the patrol of the shop's device stayed waiting and silent, and accepting orders did not stop. The sample was corrected by putting an upper limit on each fetch (not yet verified in Firefox).
+    The point that the desk does not treat the absence of patrols as abnormal (item 39) is unchanged. One patrol at the boundary of resuming may be discarded (`docs/research/review-round4-20261230.md`, Japanese).
 
 ## 8. Provisional decisions and remaining points
 
@@ -433,7 +435,7 @@ Details (ADR-028):
 - The shop's devices re-check several times, changing location and network. Even without a report, the scheduled patrol can lead into tier 2.
 - The operation of stopping accepting orders is not carried out inside the outward-facing server. It is cut in front of the server, and the inner side stops going to fetch envelopes. The authority to stop is kept separate from the credentials of the outward-facing server.
 - Resuming is not automatic. A person decides after the outward-facing server has been rebuilt, the shipping public keys have been replaced, and agreement with the manifest has been confirmed.
-- People who used the page during the swap are informed. The range is taken to be from the time of the last patrol that "matched" to the time of the stop.
+- People who used the page during the swap are informed. The range is taken to be from the time of the last patrol that "matched" to the time of the stop. People who used a page left on their device after the stop are not in this range (§7 item 40; widening the range is a candidate for Phase 3; the owner, 2026-12-30).
 - A report that arrived at only one of the intakes, an order whose envelope cannot be opened, and the inner signature that should be used once a month being used twice are also counted as reports of an anomaly.
 - If the patrol of the shop's device fails to finish a set number of times in a row (the load does not finish, or the body of the page cannot be compared), accepting orders is stopped (the owner, 2026-12-29. Item 11 of ADR-028). A patrol that did not finish is not counted as one that matched.
 - Changes to the shop registry (registration, key replacement, cancellation of a registration) take effect after a waiting time, and the history is published (item 4 of ADR-026).

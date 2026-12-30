@@ -125,6 +125,7 @@ MUTATIONS=(
   "机の受け口は別々のもの|cmd/watchdesk/main.go|if|"
   "止めている間は、手前の入口を止め直す|internal/watchdesk/watchdesk.go|if|"
   "止め直したことを記録に残す|internal/watchdesk/watchdesk.go|if|"
+  "長すぎる見回りの長さを信じない|internal/watchdesk/watchdesk.go|if|"
   "再開より前に始まった見回りを数えない|internal/watchdesk/watchdesk.go|if|"
   "再開の時刻を覚える|internal/watchdesk/watchdesk.go|del|"
   "かかった時間は机の時計で数え直す|internal/watchdesk/watchdesk.go|if|"

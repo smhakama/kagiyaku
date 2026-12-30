@@ -11,6 +11,9 @@ import { PUBKEY_PATH, afterWithheld, failedFinding, inspect, isOwnRequest, kindO
 const URLS = ["http://127.0.0.1/*", "http://localhost/*"];
 const OWN = browser.runtime.getURL("");
 const PATROL_LOAD_MS = 15000;
+// 一覧と公開鍵を取りに行く 1 回の上限。返事を少しずつ送って終わらせない相手に、いつまでも待たされないようにする
+// (待たされると、見回りが机に何も届けなくなり、次の見回りも始まらない。2026-12-30 の点検)。切れたら、取れなかったときと同じに扱う。
+const FETCH_MS = 10000;
 const LISTS_FRESH_MS = 60000; // 開いたままの画面でも、この長さより古い一覧は取り直す (月の鍵の切り替えと、期限のため)
 const MAX_PATROL_FINDINGS = 20; // 机が受ける大きさに収める
 const OUTCOME_WAIT_MS = 5000;
@@ -53,7 +56,7 @@ async function readOwnJson(name) {
 }
 
 async function fetchJson(url) {
-  const response = await fetch(url, { cache: "no-store", credentials: "omit" });
+  const response = await fetch(url, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(FETCH_MS) });
   if (!response.ok) throw new Error("status " + response.status);
   return response.json();
 }
@@ -128,7 +131,7 @@ browser.webRequest.onBeforeRequest.addListener((details) => {
       const origin = new URL(details.url).origin;
       const shop = registry.shops[origin];
       if (!shop || !active()) {
-        pass = true; // 登録簿に無い店と、同意していない人の画面には、触らない。
+        pass = true; // 登録簿に無い店と、同意していない人の画面は、比べず、知らせも送らない (返事は、ここまでで受け取りきっている)。
       } else {
         const state = stateFor(details.tabId, origin, shop);
         const found = await inspect(await state.lists, details.type, details.url, body);
@@ -223,7 +226,7 @@ async function patrol() {
     // 公開鍵は、取れなかったときも食い違いにする (裏の要求だけを切られても、画面で見つけた食い違いを捨てない)。
     let key;
     try {
-      const response = await fetch(origin + PUBKEY_PATH, { cache: "no-store", credentials: "omit", redirect: "error" });
+      const response = await fetch(origin + PUBKEY_PATH, { cache: "no-store", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(FETCH_MS) });
       key = await inspect(lists, "xmlhttprequest", origin + PUBKEY_PATH, new Uint8Array(await response.arrayBuffer()));
     } catch {
       key = failedFinding("pubkey", PUBKEY_PATH);

@@ -3,14 +3,14 @@
 # 人の鍵と内側の署名の鍵は、取られていないと見立てる (一覧は、作り直さない)。
 # 差し替えるのは、見本の置き場 (var/…) の中だけである。web/ は変えない。
 #
-# 使い方: sample/ の中で  scripts/watch-swap.sh <置き場> <all|html|vendor|pubkey|nolist|redirect|pubkey-page|stall|slow-html|hang-html|cut-html|cut-app|twoface|noconfig|off>
+# 使い方: sample/ の中で  scripts/watch-swap.sh <置き場> <all|html|vendor|pubkey|nolist|redirect|pubkey-page|stall|slow-html|hang-html|cut-html|cut-app|twoface|noconfig|drip-list|drip-pubkey|off>
 #   all     画面を丸ごと差し替える (index.html と app.js が別物になる) + 公開鍵を、攻撃する側の鍵に替える。
 #           画面に入れる検査は、差し替えた画面から外す (画面を替える者は、検査も外せる)
 #   html    画面の頭 (index.html) だけを書き換える
 #   vendor  外の部品 (HPKE) の 1 ファイルだけを書き換える
 #   pubkey  公開鍵だけを替える
 #   nolist  プログラムの一覧を配らなくする
-#   redirect・pubkey-page・stall・slow-html・hang-html・cut-html・cut-app・twoface・noconfig
+#   redirect・pubkey-page・stall・slow-html・hang-html・cut-html・cut-app・twoface・noconfig・drip-list・drip-pubkey
 #           ファイルの差し替えでは作れない動き (scripts/taken-outer.mjs)。KY_WATCH_TAKEN=1 で起こしたときだけ使える
 #   off     元に戻す (公開鍵は、内側が届け直す)
 set -euo pipefail
@@ -53,7 +53,7 @@ case "$MODE" in
     swap_pubkey ;;
   nolist)
     mv "$ROOT/outer/watch/programs.json" "$ROOT/outer/watch/programs.json.off" ;;
-  redirect|pubkey-page|stall|slow-html|hang-html|cut-html|cut-app|twoface|noconfig)
+  redirect|pubkey-page|stall|slow-html|hang-html|cut-html|cut-app|twoface|noconfig|drip-list|drip-pubkey)
     [ -f "$ROOT/taken-outer.log" ] || { echo "NG: 乗っ取られた外向きの役が動いていない。KY_WATCH_TAKEN=1 scripts/run-watch.sh で起こす" >&2; exit 1; }
     printf '%s\n' "$MODE" >"$ROOT/taken-mode" ;;
   off)
@@ -65,6 +65,6 @@ case "$MODE" in
       . "$ROOT/session"
     fi
     bin/inner rotate >/dev/null ;;
-  *) echo "NG: 使い方: scripts/watch-swap.sh <置き場> <all|html|vendor|pubkey|nolist|redirect|pubkey-page|stall|slow-html|hang-html|cut-html|cut-app|twoface|noconfig|off>" >&2; exit 1 ;;
+  *) echo "NG: 使い方: scripts/watch-swap.sh <置き場> <all|html|vendor|pubkey|nolist|redirect|pubkey-page|stall|slow-html|hang-html|cut-html|cut-app|twoface|noconfig|drip-list|drip-pubkey|off>" >&2; exit 1 ;;
 esac
 echo "差し替え: $MODE"

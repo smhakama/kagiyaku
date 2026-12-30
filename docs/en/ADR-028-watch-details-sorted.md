@@ -17,7 +17,7 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
 4. What a report includes is only the name of the mismatched file, the hash, the version and the time. The contents of orders and the history of pages viewed are not sent. The program file that arrived is attached only when the person consents.
 5. People who become watchers are shown what is looked at and what is sent, and their consent is obtained. Even if they decline, they can still shop.
 6. At an update, the new manifest is distributed first, and for a while both the new and the old are treated as correct.
-7. People who used the page during the swap are informed. The range is taken to be from the time of the last patrol that "matched" to the time of the stop.
+7. People who used the page during the swap are informed. The range is taken to be from the time of the last patrol that "matched" to the time of the stop. People who used a page left on their device after the stop are not in this range (design skeleton §7 item 40; widening the range is a candidate for Phase 3; the owner, 2026-12-30).
 8. The in-page check also checks against the program manifest and the public-key manifest, and on a mismatch it tells the person and sends a report to the intakes.
    **(Added on 2026-12-29. Three points that the side writing the sample proposed and the owner approved.)** For programs, it fetches the files in the manifest again and compares them (a page cannot read what actually arrived and is running).
    Whether to let the person order when the check cannot be completed (the manifest cannot be fetched, or the signature cannot be verified) is decided by the shop (the table below). The sample does not let them order.

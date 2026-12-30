@@ -563,3 +563,25 @@ func TestResumeWhileNotHaltedDoesNotDropRunningPatrol(t *testing.T) {
 		t.Fatal("止めていないときの再開の操作で、進んでいた見回りの食い違いを捨てた")
 	}
 }
+
+func TestPatrolThatClaimsToHaveTakenTooLongIsStillCounted(t *testing.T) {
+	// 1 日かかったと言う結果。始めた時刻が遠い昔・遠い先の結果 (時刻の差の計算があふれる)。どれも、捨てずに数える。
+	starts := map[string]func(at time.Time) time.Time{
+		"1 日前":   func(at time.Time) time.Time { return at.Add(-24 * time.Hour) },
+		"1700 年": func(time.Time) time.Time { return time.Date(1700, 1, 1, 0, 0, 0, 0, time.UTC) },
+		"2400 年": func(time.Time) time.Time { return time.Date(2400, 1, 1, 0, 0, 0, 0, time.UTC) },
+	}
+	for name, start := range starts {
+		w := newWorld(t)
+		w.haltAndResume()
+		w.now = w.now.Add(time.Minute)
+		p := w.badPatrol(0, 0)
+		p.Started = start(p.At)
+		if err := w.desk.TakePatrol(context.Background(), p); err != nil {
+			t.Fatal(err)
+		}
+		if !w.desk.Snapshot().Halted {
+			t.Fatalf("始めた時刻が %s の見回りの食い違いを、再開より前のものとして捨てた", name)
+		}
+	}
+}

@@ -181,7 +181,7 @@ stale_patrol() { # stale_patrol 始めた時刻: 食い違いの見回りを、�
 }
 # 見回りの代わりの道具が、始めた時刻を送っていることも見る (送らなくなると、机は、終わった時刻で比べる動きに戻る)。
 grep -q '"type":"patrol".*"started":"20' "$ROOT/watchdesk/events.jsonl" || fail "見回りの記録に、始めた時刻が無い"
-stale_patrol "2026-01-01T00:00:00Z"
+stale_patrol "$(date -u -d '5 minutes ago' +%Y-%m-%dT%H:%M:%SZ)" # 5 分かかった見回り (机が信じる長さの上限は 10 分)
 expect halted false "再開より前に始まった見回りで、止まり直した"
 expect patrols_stale 1 "再開より前に始まった見回りを、数えなかった回に入れていない"
 stale_patrol "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -224,6 +224,15 @@ grep -q '^const watchConfig = null;$' <(curl -s "$KY_WATCH_SHOP/app.js") || fail
 as_inner scripts/watch-swap.sh "$ROOT" off >/dev/null
 [ "$(field halted)" = false ] || resume
 ok "画面の検査の弱み: 取り直しにだけ本物を返す差し替えは、見逃した。丸ごとの差し替えでは、検査が外れている (気づくのは拡張)"
+
+# --- 6d. 一覧か公開鍵の返事を終わらせない相手に、見回りが待たされたままにならない (2026-12-30 の点検) ---
+# 見回りの代わりの道具で見る (取りに行く 1 回の上限を、確認のために短くする)。拡張の側は、Firefox でしか見られない。
+scripts/watch-swap.sh "$ROOT" drip-list >/dev/null
+KY_PATROL_FETCH_MS=1500 expect_halt "一覧の返事を終わらせない" list_invalid
+resume
+scripts/watch-swap.sh "$ROOT" drip-pubkey >/dev/null
+KY_PATROL_FETCH_MS=1500 expect_halt "公開鍵の返事を終わらせない" pubkey
+resume
 
 # --- 7. 元に戻した後は、見回りが合う (差し替えを外せば、食い違いが出つづけないこと) ---
 out="$(patrol)"
