@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { WatchError, checkProgram, checkPubKey, sha256Hex, verifyPrograms, verifyPubKeys } from "../lib/verify.mjs";
-import { afterWithheld, failedFinding, inspect, isOwnRequest, kindOf, loadLists, newReport, redirectFinding } from "../lib/inspect.mjs";
+import { afterWithheld, failedFinding, inspect, isOwnRequest, kindOf, listsTimedOut, loadLists, newReport, patrolFindings, redirectFinding, refreshFinding, withTimeout } from "../lib/inspect.mjs";
 
 const vectors = JSON.parse(readFileSync(new URL("./vectors.json", import.meta.url), "utf8"));
 const bytes = (text) => new TextEncoder().encode(text);
@@ -141,6 +141,63 @@ test("inspect: 一覧が無いときは、正しい中身でも止める側に�
   assert.equal((await inspect(none, "main_frame", shop + "/", bytes("<html>"))).kind, "list_invalid");
   assert.equal((await inspect(none, "xmlhttprequest", shop + "/api/pubkey", servedKey(listedKey))).kind, "list_invalid");
   assert.equal(await inspect(none, "image", shop + "/favicon.ico", bytes("x")), null);
+});
+
+test("loadLists: 取りに行く上限で切れた一覧は、取れなかった一覧と分ける。見回りは、その回の「一覧が無い」を食い違いに入れない", async () => {
+  const timeout = () => Object.assign(new Error("signal timed out"), { name: "TimeoutError" });
+  const serve = (programs, pubkeys) => async (url) => {
+    const doc = url.endsWith("/watch/programs.json") ? programs : pubkeys;
+    if (doc === "timeout") throw timeout();
+    if (doc === undefined) throw new Error("404");
+    return doc;
+  };
+  const slow = await loadLists(serve("timeout", goodKeys.bundle), shop, good.root_public_key, now);
+  assert.deepEqual([slow.programs, slow.programsError, slow.pubkeysError], [null, "timeout", null]);
+  assert.equal(listsTimedOut(slow), true);
+  const slowKeys = await loadLists(serve(good.signed, "timeout"), shop, good.root_public_key, now);
+  assert.deepEqual([slowKeys.programsError, slowKeys.pubkeys, slowKeys.pubkeysError], [null, null, "timeout"]);
+  assert.equal(listsTimedOut(slowKeys), true);
+  const missing = await loadLists(serve(undefined, undefined), shop, good.root_public_key, now);
+  assert.equal(listsTimedOut(missing), false);
+  const page = (lists) => inspect(lists, "main_frame", shop + "/", bytes("<html>"));
+  const key = (lists) => inspect(lists, "xmlhttprequest", shop + "/api/pubkey", servedKey(listedKey));
+  // 切れた一覧で比べた回は、「一覧が無い」だけを外す。ほかの食い違いは、捨てない。
+  assert.equal((await page(slow)).timedOut, true);
+  assert.equal((await key(slowKeys)).timedOut, true);
+  const others = [{ kind: "mismatch", path: "/app.js" }, { kind: "pubkey", path: "/api/pubkey" }];
+  assert.deepEqual(patrolFindings([await page(slow), ...others]).map((f) => f.kind), ["mismatch", "pubkey"]);
+  // 取れなかった一覧 (切れたのではない) で比べた回は、何も外さない。
+  assert.deepEqual(patrolFindings([await page(missing), ...others]).map((f) => f.kind), ["list_invalid", "mismatch", "pubkey"]);
+  // 印は、比べるのに使った、その一覧で付ける。もう片方の一覧が切れていても、この一覧が取れなかったのなら、遅いだけとは扱わない。
+  const lostAndSlow = await loadLists(serve(undefined, "timeout"), shop, good.root_public_key, now);
+  assert.deepEqual([lostAndSlow.programsError, lostAndSlow.pubkeysError], ["missing", "timeout"]);
+  assert.deepEqual(patrolFindings([await page(lostAndSlow)]).map((f) => f.kind), ["list_invalid"]);
+  assert.equal((await key(lostAndSlow)).timedOut, true);
+  const slowAndLost = await loadLists(serve("timeout", undefined), shop, good.root_public_key, now);
+  assert.deepEqual(patrolFindings([await key(slowAndLost)]).map((f) => f.kind), ["list_invalid"]);
+  assert.equal((await page(slowAndLost)).timedOut, true);
+});
+
+test("refreshFinding: 画面の返事に、読み込み直させる頭があれば食い違いにし、それ以外は通す", () => {
+  const refresh = [{ name: "Content-Type", value: "text/html" }, { name: "Refresh", value: "5; url=/" }];
+  assert.deepEqual(refreshFinding("main_frame", shop + "/?x=1", refresh), { kind: "not_listed", path: "/?x=1", sha256: "", list_version: 0 });
+  assert.equal(refreshFinding("sub_frame", shop + "/", [{ name: "refresh", value: "0" }]).path, "/");
+  assert.equal(refreshFinding("main_frame", shop + "/", [{ name: "Content-Type", value: "text/html" }]), null);
+  assert.equal(refreshFinding("main_frame", shop + "/", undefined), null);
+  assert.equal(refreshFinding("script", shop + "/app.js", refresh), null);
+  assert.equal(refreshFinding("xmlhttprequest", shop + "/api/pubkey", refresh), null);
+});
+
+test("withTimeout: 上限で切れたら TimeoutError にする。切れる前の誤りと結果は、そのまま返す", async () => {
+  // 本文を読んでいる途中で切れたときに、ブラウザが別の名前 (AbortError) の誤りを投げても、TimeoutError にする。
+  const hang = (signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }))));
+  await assert.rejects(withTimeout(20, hang), { name: "TimeoutError" });
+  await assert.rejects(withTimeout(1000, async () => { throw Object.assign(new Error("aborted"), { name: "AbortError" }); }), { name: "AbortError" });
+  assert.equal(await withTimeout(1000, async () => 7), 7);
+  // 抜けた後は、どの抜け方でも、要求を打ち切る (誤りで抜けた返事の本文を、開いたままにしない)。
+  let kept;
+  await assert.rejects(withTimeout(1000, async (signal) => { kept = signal; throw new Error("status 404"); }), { message: "status 404" });
+  assert.equal(kept.aborted, true);
 });
 
 test("loadLists: 取れない・署名が合わない・期限切れを、理由つきで null にする", async () => {

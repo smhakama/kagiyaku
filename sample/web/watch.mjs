@@ -49,7 +49,8 @@ export function newReport(shop, found, now) {
 //   reason = "unsupported" ブラウザに、署名を確かめる機能が無い (知らせは送らない)
 //   reported = 受け口に送ろうとした知らせの件数。done = 送り終えるのを待つための約束 (画面は、待たずに結果を表示する)
 // ok でないとき、画面は注文させない (店が決める値。見本は「させない」にしている)。
-export function createWatch({ origin, config, fetchFn, now = () => Date.now() }) {
+// takeMs は、店から 1 つ取るのを待つ上限。返事を終わらせない相手に、検査を待たされたままにされないようにする (Firefox で動かして見つけた)。
+export function createWatch({ origin, config, fetchFn, now = () => Date.now(), takeMs = 15000 }) {
   const receivers = Array.isArray(config.receivers) ? config.receivers : [];
 
   // take は、店から 1 つ取り、中身まで受け取る。答えは { ok, status, bytes }。
@@ -58,12 +59,18 @@ export function createWatch({ origin, config, fetchFn, now = () => Date.now() })
   // 断られたファイルと同じく、食い違いにする (回送を「取りに行けなかった」にすると、スクリプトを別の所へ回送するすり替えを、
   // 知らせなくなる。Firefox で動かして見つけた)。
   async function take(path) {
+    // 上限で切れたときも、「取りに行けなかった」(null) にする。誤りの名前は、ブラウザによって違うので、見ない。
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), takeMs); // 守り:終わらない返事を待ちつづけない
     try {
-      const response = await fetchFn(origin + path, { cache: "no-store", redirect: "manual" });
+      const response = await fetchFn(origin + path, { cache: "no-store", redirect: "manual", signal: controller.signal });
       if (response.status >= 500 || response.status === 408 || response.status === 429) return null; // 守り:サーバーの一時の不具合を食い違いとして知らせない
       return { ok: response.ok, status: response.status, bytes: new Uint8Array(await response.arrayBuffer()) };
     } catch {
       return null; // 守り:取りに行けなかっただけのものを食い違いとして知らせない
+    } finally {
+      clearTimeout(timer);
+      controller.abort(); // 読まずに抜けた返事の本文を、開いたままにしない (読み終えた後なら、何も起きない)
     }
   }
   const asJson = (bytes) => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));

@@ -93,7 +93,7 @@ From report to response:
 - What is put in a report is the name, hash, version and time of the mismatched file. The contents of the order and the history of screens viewed are not sent. Only when the person agrees, the program file that arrived is attached.
 - So as not to stop by mistake because of a mismatch in the middle of an update, distribute the new manifest first, and for a while treat both the new and the old as correct.
 - Resumption is not automatic. Rebuild the outward-facing server from a trusted source, replace the shipping public keys, confirm that it matches the manifests, and then a person decides.
-- Notify the people who used the screen during the swap. The range is taken to be from the time of the last patrol that "matched" until the time of the stop. People who only opened the screen do not remain in the orders, so the notice may not reach everyone.
+- Notify the people who used the screen during the swap. The range is taken to be from the time of the last patrol that "matched" until the time of the stop. People who used a page left on their device after the stop are not in this range (design skeleton §7 item 40; widening the range is a candidate for Phase 3; the owner, 2026-12-30). People who only opened the screen do not remain in the orders, so the notice may not reach everyone.
 
 Watch over the public keys:
 

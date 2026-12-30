@@ -64,7 +64,11 @@ test("プログラム: 取り直した中身が一覧と合えば、合ったと
   // 一覧と、一覧に載っているファイルの全部を、手元の控えを使わずに取り直している。
   const got = asked.map((a) => a.url.slice(shop.length)).sort();
   assert.deepEqual(got, ["/", "/app.js", "/watch/programs.json"]);
-  for (const a of asked) assert.deepEqual(a.options, { cache: "no-store", redirect: "manual" });
+  for (const a of asked) {
+    const { signal, ...rest } = a.options;
+    assert.deepEqual(rest, { cache: "no-store", redirect: "manual" });
+    assert.ok(signal instanceof AbortSignal); // 待つ上限のための合図
+  }
 });
 
 test("プログラム: 1 つでも食い違えば、注文させず、受け口の全部に知らせる", async () => {
@@ -306,4 +310,15 @@ test("設定は、画面が、プログラムとして読み込む (読み込め
   assert.match(app, /^import watchConfig from "\/watch-config\.mjs";$/m);
   assert.doesNotMatch(app, /import\(/, "設定を、失敗しても先へ進める読み込み方で読んでいない");
   assert.doesNotMatch(read("../watch.mjs").toString("utf8"), /import\(/);
+});
+
+test("終わらない返事: 上限で切って、検査を「終えられなかった」にする (待たされたままにならない)", async () => {
+  // 返事の頭も本文も、いつまでも返さない相手。切られたら、ブラウザと同じに、誤りで終わる。
+  const fetchFn = (_url, options) => new Promise((_, reject) => {
+    options.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
+  });
+  const watch = createWatch({ origin: shop, config: { root_public_key: good.root_public_key, receivers: RECEIVERS }, fetchFn, now: () => Date.parse(good.now), takeMs: 20 });
+  const hung = new Promise((resolve) => setTimeout(() => resolve({ reason: "待たされたまま" }), 1000));
+  assert.equal((await Promise.race([watch.checkPrograms(), hung])).reason, "unable");
+  assert.equal((await Promise.race([watch.checkKey({ key_id: "k", public_key: "p" }), hung])).reason, "unable");
 });

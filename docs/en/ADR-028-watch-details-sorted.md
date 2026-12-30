@@ -17,7 +17,7 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
 4. What a report includes is only the name of the mismatched file, the hash, the version and the time. The contents of orders and the history of pages viewed are not sent. The program file that arrived is attached only when the person consents.
 5. People who become watchers are shown what is looked at and what is sent, and their consent is obtained. Even if they decline, they can still shop.
 6. At an update, the new manifest is distributed first, and for a while both the new and the old are treated as correct.
-7. People who used the page during the swap are informed. The range is taken to be from the time of the last patrol that "matched" to the time of the stop.
+7. People who used the page during the swap are informed. The range is taken to be from the time of the last patrol that "matched" to the time of the stop. People who used a page left on their device after the stop are not in this range (design skeleton §7 item 40; widening the range is a candidate for Phase 3; the owner, 2026-12-30).
 8. The in-page check also checks against the program manifest and the public-key manifest, and on a mismatch it tells the person and sends a report to the intakes.
    **(Added on 2026-12-29. Three points that the side writing the sample proposed and the owner approved.)** For programs, it fetches the files in the manifest again and compares them (a page cannot read what actually arrived and is running).
    Whether to let the person order when the check cannot be completed (the manifest cannot be fetched, or the signature cannot be verified) is decided by the shop (the table below). The sample does not let them order.
@@ -34,7 +34,7 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
 
 | Item | Default of the reference |
 |---|---|
-| Patrol interval of the shop's device | The shop decides. The expected maximum loss in an attack on everyone is determined by this (ADR-025). This expectation does not hold when the form that never ends the response is continued, when the shop's device is recognised, nor for a targeted attack (design skeleton §7 items 32 and 40) |
+| Patrol interval of the shop's device | The shop decides. The expected maximum loss in an attack on everyone is determined by this (ADR-025). This expectation does not hold when the form that never ends the response is continued, when the shop's device is recognised, nor for a targeted attack (design skeleton §7 items 32 and 40). The people who use a page left on their device after the stop are not included in this expectation (design skeleton §10.1 and §7 item 40) |
 | How long both the new and the old manifests are accepted | The shop decides |
 | Number of report intakes | Two or more (item 5 of ADR-026) |
 | How many patrol devices, and how many means of stopping accepting orders, to have | The shop decides. With only one, the watch stops if that one is blocked |
@@ -59,7 +59,7 @@ The "proposals for details" in [ADR-026](ADR-026-watch-mechanism.md) are sorted 
   What it can notice is a mistake in the shop's own update and a partial rewrite that leaves the check untouched. It is not counted as a protection against swapping (the sample showed that it misses).
 - With "do not let the person order when the check cannot be completed" in item 8, orders can be stopped merely by not serving the manifest. In a browser that cannot verify the signature, ordering is not possible.
 - The report in item 8 is sent from the customer's device to the intakes without asking for consent. The intakes can see the network address of the device that sent it.
-- The wording and presentation of the consent in item 5 are not decided. The sample showed a minimal form (2026-12-29. `sample/extension/consent.html`).
+- The wording and presentation of the consent in item 5 are not decided. The sample showed a minimal form (2026-12-29; the wording was corrected on 2026-12-30. `sample/extension/consent.html`).
 - Because of item 11, accepting orders stops when the shop's page is merely slow, even without a swap (when the state in which the shop's device cannot open the page continues a set number of times). The owner accepted this (2026-12-29).
 - The weaknesses found in the review of 2026-12-29 are written in the design skeleton §7 items 32, 35, 37 and 40 (devices with the browser extension are expected to be recognisable; there is no means of revoking; a third party's page can cause reports; the never-ending attack can be continued; response headers; what remains after the stop; a third party can cause a stop).
 - Whether the manifest's version has gone back is not checked. If an old manifest that is still within its term is served again, it is not noticed (the owner, 2026-12-29: not included in the sample either).

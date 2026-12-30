@@ -14,12 +14,27 @@ const form = document.getElementById("order-form");
 const message = document.getElementById("message");
 const submitButton = document.getElementById("submit-button");
 
+// 返事を待つ上限。返事を終わらせない相手に、画面が「封をして送っています。」のままにされないようにする (Firefox で動かして見つけた)。
+const REQUEST_MS = 15000;
+
 async function requestJson(path, options) {
-  const response = await fetch(path, options);
-  if (!response.ok) {
-    throw new Error(`サーバーが ${response.status} を返しました`);
+  // 上限で切れたことは、自分の旗で見分ける (本文を読んでいる途中で切れたときの誤りの名前が、ブラウザによって違う。Firefox で動かして見つけた)。
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, REQUEST_MS);
+  try {
+    const response = await fetch(path, { ...options, signal: controller.signal });
+    if (!response.ok) {
+      throw new Error(`サーバーが ${response.status} を返しました`);
+    }
+    return await response.json();
+  } catch (error) {
+    if (timedOut) throw new Error("サーバーの返事が、決めた時間の内に終わりませんでした");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    controller.abort(); // 誤りで抜けた返事の本文を、開いたままにしない (読み終えた後なら、何も起きない)
   }
-  return response.json();
 }
 
 // 封の中身は、発送のときに内側で確かめられる。そこではじかれる入力は、送る前に知らせる。

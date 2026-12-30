@@ -30,12 +30,13 @@ type world struct {
 	frontSrv  *front.Server
 	receivers []*httptest.Server
 	n         int
+	now       time.Time // 机の時計
 }
 
 // newWorld は、本物の受け口 2 つと、本物の手前の入口を起こして、机をつなぐ。
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	w := &world{t: t}
+	w := &world{t: t, now: testNow}
 	outer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { fmt.Fprint(rw, "outer") }))
 	t.Cleanup(outer.Close)
 	target, _ := url.Parse(outer.URL)
@@ -61,7 +62,7 @@ func newWorld(t *testing.T) *world {
 	w.cfg = Config{
 		Shop: testShop, Receivers: rcs, FrontURL: w.front.URL, HaltToken: "halt-token", PatrolToken: "patrol-token",
 		AdminToken: "admin-token", DataDir: filepath.Join(dir, "desk"), HaltMark: filepath.Join(dir, "inner", "watch", "halted"),
-		Now: func() time.Time { return testNow },
+		Now: func() time.Time { return w.now },
 	}
 	if w.desk, err = New(w.cfg); err != nil {
 		t.Fatal(err)
@@ -273,6 +274,14 @@ func TestHaltIsSentAgainWhenFrontMarkDisappears(t *testing.T) {
 	}
 	w.poll()
 	w.assertHalted(true)
+	w.poll() // 札がある回は、止め直しとして記録しない
+	raw, err := os.ReadFile(filepath.Join(w.cfg.DataDir, "events.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(raw), `"type":"halt_front_again"`); n != 1 {
+		t.Fatalf("止め直しの記録が %d 件 (1 件のはず)", n)
+	}
 }
 
 // 1 度届いた後に、手前の入口に届かなくなったら、「届いている」のままにしない。
@@ -443,5 +452,136 @@ func TestResumeThatCannotRemoveMarkHaltsFrontAgain(t *testing.T) {
 func TestNewNeedsShopAndMark(t *testing.T) {
 	if _, err := New(Config{}); err == nil {
 		t.Fatal("設定が空でも作れた")
+	}
+}
+
+// haltAndResume は、食い違いの見回りで止めてから、人の操作で再開する。
+func (w *world) haltAndResume() {
+	w.t.Helper()
+	w.patrol(false)
+	if !w.desk.Snapshot().Halted {
+		w.t.Fatal("食い違いの見回りで止まらなかった")
+	}
+	if err := w.desk.Resume(context.Background()); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// badPatrol は、食い違いを見つけた見回り。時刻は、店の端末の時計 (机の時計と skew だけずれている) で付ける。
+func (w *world) badPatrol(took, skew time.Duration) Patrol {
+	at := w.now.Add(skew)
+	p := Patrol{
+		Shop: testShop, At: at, Checked: 5, ListVersion: 1,
+		Findings: []Finding{{Kind: receiver.KindMismatch, Path: "/", SHA256: strings.Repeat("0", 64)}},
+	}
+	if took != 0 {
+		p.Started = at.Add(-took)
+	}
+	return p
+}
+
+func TestPatrolStartedBeforeResumeIsNotCounted(t *testing.T) {
+	// 店の端末の時計が、机より進んでいても、遅れていても、同じ結果になる。
+	for _, skew := range []time.Duration{0, time.Hour, -time.Hour} {
+		w := newWorld(t)
+		w.haltAndResume()
+		before := w.desk.Snapshot()
+		// 止めている間に始まり、再開の 1 分後に終わった見回り (2 分かかった)。「止めています」の画面を見ているので、食い違いになる。
+		w.now = w.now.Add(time.Minute)
+		if err := w.desk.TakePatrol(context.Background(), w.badPatrol(2*time.Minute, skew)); err != nil {
+			t.Fatal(err)
+		}
+		after := w.desk.Snapshot()
+		if after.Halted {
+			t.Fatalf("時計のずれ %v: 再開より前に始まった見回りで、止まり直した", skew)
+		}
+		if after.PatrolsStale != before.PatrolsStale+1 || after.PatrolsBad != before.PatrolsBad || after.PatrolsOK != before.PatrolsOK {
+			t.Fatalf("時計のずれ %v: 再開より前に始まった見回りを、数えた: %+v", skew, after)
+		}
+	}
+}
+
+func TestPatrolStartedAfterResumeStillHalts(t *testing.T) {
+	for _, skew := range []time.Duration{0, time.Hour, -time.Hour} {
+		w := newWorld(t)
+		w.haltAndResume()
+		// 再開の 1 分後に終わった見回り (30 秒かかった)。再開の後に始まっている。
+		w.now = w.now.Add(time.Minute)
+		if err := w.desk.TakePatrol(context.Background(), w.badPatrol(30*time.Second, skew)); err != nil {
+			t.Fatal(err)
+		}
+		if !w.desk.Snapshot().Halted {
+			t.Fatalf("時計のずれ %v: 再開の後に始まった見回りの食い違いで、止まらなかった", skew)
+		}
+	}
+}
+
+func TestPatrolWithoutStartIsJudgedByItsEndTime(t *testing.T) {
+	w := newWorld(t)
+	w.haltAndResume()
+	// 始めた時刻の無い結果 (古い形) は、終わった時刻で比べる。
+	if err := w.desk.TakePatrol(context.Background(), w.badPatrol(0, -time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if w.desk.Snapshot().Halted {
+		t.Fatal("再開より前に終わった見回りで、止まり直した")
+	}
+	if err := w.desk.TakePatrol(context.Background(), w.badPatrol(0, time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if !w.desk.Snapshot().Halted {
+		t.Fatal("始めた時刻の無い見回りの食い違いで、止まらなかった")
+	}
+}
+
+func TestPatrolWhoseClockWentBackwardsIsStillCounted(t *testing.T) {
+	w := newWorld(t)
+	w.haltAndResume()
+	w.now = w.now.Add(time.Minute)
+	// 見回りの途中で、店の端末の時計が後ろに直されると、始めた時刻が、終わった時刻より後になる。食い違いは、捨てない。
+	if err := w.desk.TakePatrol(context.Background(), w.badPatrol(-time.Minute, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if !w.desk.Snapshot().Halted {
+		t.Fatal("時計が後ろに直された見回りの食い違いで、止まらなかった")
+	}
+}
+
+func TestResumeWhileNotHaltedDoesNotDropRunningPatrol(t *testing.T) {
+	w := newWorld(t)
+	w.haltAndResume()
+	w.now = w.now.Add(time.Hour)
+	// 止めていないのに、再開の操作をした。そのとき進んでいた見回り (2 分かかった) の食い違いは、数える。
+	if err := w.desk.Resume(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	w.now = w.now.Add(time.Minute)
+	if err := w.desk.TakePatrol(context.Background(), w.badPatrol(2*time.Minute, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if !w.desk.Snapshot().Halted {
+		t.Fatal("止めていないときの再開の操作で、進んでいた見回りの食い違いを捨てた")
+	}
+}
+
+func TestPatrolThatClaimsToHaveTakenTooLongIsStillCounted(t *testing.T) {
+	// 1 日かかったと言う結果。始めた時刻が遠い昔・遠い先の結果 (時刻の差の計算があふれる)。どれも、捨てずに数える。
+	starts := map[string]func(at time.Time) time.Time{
+		"1 日前":   func(at time.Time) time.Time { return at.Add(-24 * time.Hour) },
+		"1700 年": func(time.Time) time.Time { return time.Date(1700, 1, 1, 0, 0, 0, 0, time.UTC) },
+		"2400 年": func(time.Time) time.Time { return time.Date(2400, 1, 1, 0, 0, 0, 0, time.UTC) },
+	}
+	for name, start := range starts {
+		w := newWorld(t)
+		w.haltAndResume()
+		w.now = w.now.Add(time.Minute)
+		p := w.badPatrol(0, 0)
+		p.Started = start(p.At)
+		if err := w.desk.TakePatrol(context.Background(), p); err != nil {
+			t.Fatal(err)
+		}
+		if !w.desk.Snapshot().Halted {
+			t.Fatalf("始めた時刻が %s の見回りの食い違いを、再開より前のものとして捨てた", name)
+		}
 	}
 }

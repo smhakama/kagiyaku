@@ -11,6 +11,13 @@
 //   cut-app      /app.js を、同じ 1 行を足したものにすり替え、長さを長く偽って、途中で切る
 //   twoface      外の部品 (HPKE) の 1 ファイルを、スクリプトとして読み込まれるときだけ、題を "taken ran" に変える 1 行を足したものにすり替える。
 //                画面の検査が取り直すとき (fetch) には、本物を返す (画面に入れる検査が、これを見逃すことを見る)
+//   drip-list    正しい一覧 (/watch/programs.json) の返事を、1 秒に 1 文字ずつ送りつづけて、終わらせない
+//   drip-pubkey  公開鍵 (/api/pubkey) の返事を、同じように終わらせない
+//                (どちらも、見回りが待たされたままにならず、取れなかったものとして机に届くことを見る)
+//   refresh-html / を、題を "taken ran" に変える script を足した画面にすり替え、「すぐ読み込み直す」頭 (Refresh: 0) を付ける。
+//                10 秒の内の 2 度目からは、本物を返す (見回りが、先に見つけた食い違いを、読み込み直しで捨てないかを見る)
+//   refresh-late / を、本物の本文のまま、「5 秒後に読み込み直す」頭 (Refresh: 5) を付けて返す。15 秒の内の 2 度目からは、
+//                題を "taken ran" に変える script を足した画面を返す (頭を比べない見張りが、遅らせた読み込み直しを見逃さないかを見る)
 //   noconfig     画面に入れる検査の設定 (/watch-config.mjs) を、「無い」(404) と返す。ほかは変えない
 //                (設定を読み込めない画面が、検査なしで動かないことを見る)
 //
@@ -24,6 +31,9 @@ if (!port || !upstream || !root) {
   process.exit(2);
 }
 const mode = () => (existsSync(`${root}/taken-mode`) ? readFileSync(`${root}/taken-mode`, "utf8").trim() : "off");
+
+let lastRefresh = 0; // refresh-html で、すり替えた画面を最後に返した時刻
+let lastLate = 0; // refresh-late で、読み込み直させる頭を最後に付けた時刻
 
 async function pass(req, res, change) {
   const chunks = [];
@@ -76,6 +86,32 @@ http.createServer((req, res) => {
     }).catch(() => res.destroy());
   }
   if (m === "stall" && path === "/app.js") return; // 返事をしない
+  if (m === "refresh-html" && path === "/") {
+    const first = Date.now() - lastRefresh > 10000;
+    if (first) lastRefresh = Date.now();
+    if (!first) return pass(req, res).catch(() => res.destroy());
+    return pass(req, res, (body, headers) => {
+      headers.refresh = "0; url=/";
+      delete headers["content-security-policy"]; // 乗っ取った者は、読み込みの制限の頭も外せる (外さないと、足した script が動かない)
+      return Buffer.concat([body, Buffer.from('<script>document.title = "taken ran"</script>')]);
+    }).catch(() => res.destroy());
+  }
+  if (m === "refresh-late" && path === "/") {
+    const first = Date.now() - lastLate > 15000;
+    if (first) lastLate = Date.now();
+    return pass(req, res, (body, headers) => {
+      if (first) { headers.refresh = "5; url=/"; return body; } // 本文は、本物のまま
+      delete headers["content-security-policy"];
+      return Buffer.concat([body, Buffer.from('<script>document.title = "taken ran"</script>')]);
+    }).catch(() => res.destroy());
+  }
+  if ((m === "drip-list" && path === "/watch/programs.json") || (m === "drip-pubkey" && path === "/api/pubkey")) {
+    // JSON の前の空白を、少しずつ送りつづける。1 バイトも来ない返事と違って、ブラウザの「返事が無い」の打ち切りに当たらない。
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    const timer = setInterval(() => res.write(" "), 1000);
+    res.on("close", () => clearInterval(timer));
+    return;
+  }
   if (m === "slow-html" && path === "/") {
     return void setTimeout(() => pass(req, res).catch(() => res.destroy()), 25000);
   }
