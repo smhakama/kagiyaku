@@ -53,7 +53,7 @@ as_patrol() { KY_PATROL_TOKEN="$KY_PATROL_TOKEN" "$@"; }
 STARTED=()
 started() { PIDS+=("$2"); STARTED+=("$*"); }
 
-# watch_env_check: 起こした各プロセスの環境に、渡すと決めた合言葉のほかの合言葉が無いことを見る (/proc のある機械だけ)。
+# watch_env_check: 起こした各プロセスの環境に、渡すと決めた合言葉のほかの合言葉が無いことを見る (/proc の無い機械では、失敗で止まる)。
 watch_env_check() {
   local entry name pid allowed found var
   for entry in "${STARTED[@]}"; do

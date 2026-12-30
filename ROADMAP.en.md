@@ -36,7 +36,7 @@ Main points of the Phase 2 design:
 - The browser extension learns the shop's public key and the destination for reports from the shop registry.
 - Reports are sent to two or more report intakes that are separate from the outward-facing server.
 - Accepting orders is stopped in three tiers: the person's own screen (automatic); the shop's device re-checks, then the whole shop (automatic); staff, when it does not reproduce.
-- What it protects, and how much is lost at the minimum and at the maximum, is written in ADR-025. **The data of the people who used the screen before it was noticed cannot be protected.**
+- What it protects, and how much is lost at the minimum and at the maximum, is written in ADR-025. **The data of the people who used the screen before it was noticed cannot be protected. Even after accepting orders is stopped, some people are expected to have data stolen through a screen that remained on their device (inferred; design skeleton §10.1).**
 - What one shop can adopt by itself is: the manifests and signatures, the in-page check, the report intakes, and the flow for stopping accepting orders. The common browser extension and the shop registry need a party outside the shop. The patrol by the shop's device also needs the browser extension.
   **While the common browser extension and the registry do not exist, the only means of noticing a wholesale swap is the patrol by the shop's device, with a comparing tool the shop prepares itself.** The shop's device is expected to be recognisable by the server, and if it is recognised, the patrol does not work (the review of 2026-12-29).
 
@@ -47,6 +47,7 @@ What the reference does not decide: who builds and distributes the common browse
 - Decided (2026-12-29): no majority vote is used. A form in which users' devices compare what they saw directly with each other (P2P) is postponed.
 - Decided (2026-12-29): a form in which shops patrol each other is postponed (ADR-027). Mechanisms that judge by voting or reputation, and a watch over the whole Web, are excluded.
 - Found in the review and postponed (2026-12-29): a form in which the browser extension fetches the manifests ahead of time, or from somewhere other than the shop's server (to make devices with the browser extension harder to recognise). A means of revoking signatures. How unfinished patrols are counted. The handling of response headers. A measure to clear what remains on customers' devices when resuming. The browser extension looking at which page a request came from (ADR-027).
+- Postponed by decision (2026-12-30): a form that does not put paths missing from the manifest into reports; a form in which responses from sites not in the registry do not go through the browser extension; separating the credential to stop from the credential to resume; a form that discards only the shipping keys while accepting orders is stopped; a form in which the desk accepts patrol results even while it waits for a reply from an intake (ADR-027).
 
 ## Candidates for Phase 3
 
