@@ -5,15 +5,19 @@
 //
 // 検討中の見本であり、専門家の点検を受けていない。比べる決まりは lib/ にある。ここは、ブラウザの口とつなぐだけである。
 // spec: docs/spec/design-skeleton.md §10.2・§10.3
-import { PUBKEY_PATH, afterWithheld, failedFinding, inspect, isOwnRequest, kindOf, loadLists, newReport, redirectFinding } from "./lib/inspect.mjs";
+import { PUBKEY_PATH, afterWithheld, failedFinding, inspect, isOwnRequest, kindOf, listsTimedOut, loadLists, newReport, patrolFindings, redirectFinding } from "./lib/inspect.mjs";
 
 // 見本の対象は、この機械の中の店だけである (manifest.json の権限と同じ)。
 const URLS = ["http://127.0.0.1/*", "http://localhost/*"];
 const OWN = browser.runtime.getURL("");
 const PATROL_LOAD_MS = 15000;
 // 一覧と公開鍵を取りに行く 1 回の上限。返事を少しずつ送って終わらせない相手に、いつまでも待たされないようにする
-// (待たされると、見回りが机に何も届けなくなり、次の見回りも始まらない。2026-12-30 の点検)。切れたら、取れなかったときと同じに扱う。
+// (待たされると、見回りが机に何も届けなくなり、次の見回りも始まらない。2026-12-30 の点検)。
+// 見回りでは、切れた回を「終わらなかった見回り」として机に届ける (遅いだけで、1 回で受付を止めない)。顧客の画面では、取れなかったときと同じに扱う。
 const FETCH_MS = 10000;
+// 見回りが、結果を作る前に、比べている途中の応答が終わるのを待つ長さの上限。
+const SETTLE_MS = 7000;
+const inspecting = new Map(); // タブごとの、比べている途中の応答の数
 const LISTS_FRESH_MS = 60000; // 開いたままの画面でも、この長さより古い一覧は取り直す (月の鍵の切り替えと、期限のため)
 const MAX_PATROL_FINDINGS = 20; // 机が受ける大きさに収める
 const OUTCOME_WAIT_MS = 5000;
@@ -98,12 +102,12 @@ function onFinding(tabId, origin, shop, state, found) {
   stats.findings++;
   stats.last_findings = [...stats.last_findings, { origin, ...found }].slice(-20);
   state.findings.push(found);
-  // 見回りの結果は、店の机に届ける。店の端末は、見回りのタブのほかで見つけたもの (Firefox が裏で取りに行く縮小図など) も、
-  // 受け口へは送らない (顧客の端末の知らせと混ざるため。Firefox で動かして見つけた)。次の見回りが、机に届ける。
-  if (store !== null || patrolTabs.has(tabId)) return;
+  if (patrolTabs.has(tabId)) return; // 見回りの結果は、店の机に届ける。
   if (!state.reported.has(found.path)) {
     state.reported.add(found.path);
-    sendReports(origin, shop, found);
+    // 店の端末は、見回りのタブのほかで見つけたもの (Firefox が裏で取りに行く縮小図など) を、受け口へは送らない
+    // (顧客の端末の知らせと混ざるため。Firefox で動かして見つけた)。画面は、顧客の端末と同じに止める。
+    if (store === null) sendReports(origin, shop, found);
   }
   if (tabId >= 0) {
     const query = new URLSearchParams({ shop: origin, kind: found.kind, path: found.path });
@@ -122,7 +126,7 @@ browser.webRequest.onBeforeRequest.addListener((details) => {
   const chunks = [];
   filter.ondata = (event) => chunks.push(new Uint8Array(event.data));
   filter.onerror = () => { stats.errors++; };
-  filter.onstop = async () => {
+  const compare = async () => {
     const body = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
     let at = 0;
     for (const chunk of chunks) { body.set(chunk, at); at += chunk.length; }
@@ -168,6 +172,15 @@ browser.webRequest.onBeforeRequest.addListener((details) => {
     if (details.type === "main_frame") pending.state.mainChecked = true;
     onFinding(details.tabId, pending.origin, pending.shop, pending.state, pending.found);
   };
+  // 比べている途中の数を、タブごとに数える (見回りが、見つけた食い違いが記録に入る前に、結果を作らないようにする)。
+  filter.onstop = async () => {
+    inspecting.set(details.tabId, (inspecting.get(details.tabId) ?? 0) + 1);
+    try {
+      await compare();
+    } finally {
+      inspecting.set(details.tabId, inspecting.get(details.tabId) - 1);
+    }
+  };
   return {};
 }, { urls: URLS }, ["blocking"]);
 
@@ -191,7 +204,7 @@ browser.webRequest.onHeadersReceived.addListener(async (details) => {
   return { cancel: true };
 }, { urls: URLS }, ["blocking"]);
 
-browser.tabs.onRemoved.addListener((tabId) => { tabs.delete(tabId); });
+browser.tabs.onRemoved.addListener((tabId) => { tabs.delete(tabId); inspecting.delete(tabId); });
 
 // 見回り: 店の画面を、ふつうのタブで開く。届いたものは、上の検査がそのまま比べる。
 // 公開鍵は、注文のときにしか取りに行かない画面なので、ここで別に取って比べる。
@@ -223,16 +236,27 @@ async function patrol() {
     // 本文が届かず、タブの記録が無い回も、一覧は自分で取って、公開鍵を正しく比べる
     // (一覧なしで比べると、店の返事が遅いだけで「一覧が無い」という食い違いになり、受付を止めてしまう。Firefox で動かして見つけた)。
     const lists = state ? await state.lists : await loadLists(fetchJson, origin, shop.root_public_key, Date.now());
-    const findings = state ? [...state.findings] : [];
+    // 比べている途中の応答が終わるのを待つ (一覧が遅いと、見つけた食い違いが、まだ記録に入っていないことがある。2026-12-30 の点検)。
+    const settleBy = Date.now() + SETTLE_MS;
+    while ((inspecting.get(tabId) ?? 0) > 0 && Date.now() < settleBy) await sleep(100);
+    const unsettled = (inspecting.get(tabId) ?? 0) > 0;
+    state = tabs.get(tabId) ?? state;
+    // 一覧を、取りに行く上限で取れなかった回は、「一覧が無い」という食い違いを入れず、「終わらなかった見回り」にする。
+    const timedOut = listsTimedOut(lists);
+    const findings = patrolFindings(lists, state ? [...state.findings] : []);
     let checked = state ? state.checked : 0;
     // 公開鍵は、取れなかったときも食い違いにする (裏の要求だけを切られても、画面で見つけた食い違いを捨てない)。
+    // 上限で切れたときだけは、食い違いにせず、「終わらなかった見回り」にする。
     let key;
+    let keyTimedOut = false;
     try {
       const response = await fetch(origin + PUBKEY_PATH, { cache: "no-store", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(FETCH_MS) });
       key = await inspect(lists, "xmlhttprequest", origin + PUBKEY_PATH, new Uint8Array(await response.arrayBuffer()));
-    } catch {
-      key = failedFinding("pubkey", PUBKEY_PATH);
+    } catch (e) {
+      if (e?.name === "TimeoutError") keyTimedOut = true;
+      else key = failedFinding("pubkey", PUBKEY_PATH);
     }
+    if (key && patrolFindings(lists, [key]).length === 0) key = null;
     checked++;
     stats.checked++;
     if (key) {
@@ -245,7 +269,7 @@ async function patrol() {
     // 画面の本文を比べていない回と、読み込みが終わらなかった回は、「合っていた」にしない。
     // 食い違いが 1 つも無ければ、「終わらなかった見回り」として机に届ける (机は、合った回に数えない)。
     // やめた読み込みが 1 つでもあれば、その分は比べていない。
-    const incomplete = !state || !state.mainChecked || !complete || (state.aborted ?? 0) > 0;
+    const incomplete = !state || !state.mainChecked || !complete || (state.aborted ?? 0) > 0 || unsettled || timedOut || keyTimedOut;
     const result = {
       shop: origin, started, at: new Date().toISOString(), ok: findings.length === 0 && !incomplete, incomplete: incomplete && findings.length === 0,
       checked, list_version: lists?.programs?.version ?? 0,

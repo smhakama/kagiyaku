@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { WatchError, checkProgram, checkPubKey, sha256Hex, verifyPrograms, verifyPubKeys } from "../lib/verify.mjs";
-import { afterWithheld, failedFinding, inspect, isOwnRequest, kindOf, loadLists, newReport, redirectFinding } from "../lib/inspect.mjs";
+import { afterWithheld, failedFinding, inspect, isOwnRequest, kindOf, listsTimedOut, loadLists, newReport, patrolFindings, redirectFinding } from "../lib/inspect.mjs";
 
 const vectors = JSON.parse(readFileSync(new URL("./vectors.json", import.meta.url), "utf8"));
 const bytes = (text) => new TextEncoder().encode(text);
@@ -141,6 +141,29 @@ test("inspect: 一覧が無いときは、正しい中身でも止める側に�
   assert.equal((await inspect(none, "main_frame", shop + "/", bytes("<html>"))).kind, "list_invalid");
   assert.equal((await inspect(none, "xmlhttprequest", shop + "/api/pubkey", servedKey(listedKey))).kind, "list_invalid");
   assert.equal(await inspect(none, "image", shop + "/favicon.ico", bytes("x")), null);
+});
+
+test("loadLists: 取りに行く上限で切れた一覧は、取れなかった一覧と分ける。見回りは、その回の「一覧が無い」を食い違いに入れない", async () => {
+  const timeout = () => Object.assign(new Error("signal timed out"), { name: "TimeoutError" });
+  const serve = (programs, pubkeys) => async (url) => {
+    const doc = url.endsWith("/watch/programs.json") ? programs : pubkeys;
+    if (doc === "timeout") throw timeout();
+    if (doc === undefined) throw new Error("404");
+    return doc;
+  };
+  const slow = await loadLists(serve("timeout", goodKeys.bundle), shop, good.root_public_key, now);
+  assert.deepEqual([slow.programs, slow.programsError, slow.pubkeysError], [null, "timeout", null]);
+  assert.equal(listsTimedOut(slow), true);
+  const slowKeys = await loadLists(serve(good.signed, "timeout"), shop, good.root_public_key, now);
+  assert.deepEqual([slowKeys.programsError, slowKeys.pubkeys, slowKeys.pubkeysError], [null, null, "timeout"]);
+  assert.equal(listsTimedOut(slowKeys), true);
+  const missing = await loadLists(serve(undefined, undefined), shop, good.root_public_key, now);
+  assert.equal(listsTimedOut(missing), false);
+  const found = [{ kind: "list_invalid", path: "/" }, { kind: "mismatch", path: "/app.js" }, { kind: "pubkey", path: "/api/pubkey" }];
+  // 切れた回は、「一覧が無い」だけを外す。ほかの食い違いは、捨てない。
+  assert.deepEqual(patrolFindings(slow, found).map((f) => f.kind), ["mismatch", "pubkey"]);
+  // 取れなかった回 (切れたのではない) は、何も外さない。
+  assert.deepEqual(patrolFindings(missing, found).map((f) => f.kind), ["list_invalid", "mismatch", "pubkey"]);
 });
 
 test("loadLists: 取れない・署名が合わない・期限切れを、理由つきで null にする", async () => {

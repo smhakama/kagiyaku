@@ -14,17 +14,36 @@ const DATA_TYPES = new Set(["xmlhttprequest"]);
 
 // loadLists は、店から 2 つの一覧を取り、登録簿の公開鍵で確かめる。
 // 取れない・署名が合わない・期限が切れているときは、その一覧を null にし、理由を error に入れる (止める側に倒す)。
+// 取りに行く上限で切れたとき (AbortSignal.timeout) は、"timeout" にする。取れなかったとき ("missing") と分けるのは、
+// 見回りが、遅いだけの回を、食い違いでなく「終わらなかった見回り」として机に届けるためである。
+function listError(e) {
+  if (e instanceof WatchError) return e.code;
+  return e?.name === "TimeoutError" ? "timeout" : "missing"; // 守り:上限で切れた一覧を、取れなかった一覧と分ける
+}
+
+// listsTimedOut は、一覧のどちらかが、取りに行く上限で切れたかを返す。
+export function listsTimedOut(lists) {
+  return lists?.programsError === "timeout" || lists?.pubkeysError === "timeout";
+}
+
+// patrolFindings は、見回りの結果に入れる食い違いを返す。一覧を上限で取れなかった回は、「一覧が無い」という食い違いを入れない
+// (遅いだけで、見回り 1 回で受付を止めないため。その回は「終わらなかった見回り」になる)。ほかの食い違いは、捨てない。
+export function patrolFindings(lists, findings) {
+  if (!listsTimedOut(lists)) return findings;
+  return findings.filter((f) => f.kind !== "list_invalid"); // 守り:上限で切れた回でも、ほかの食い違いは捨てない
+}
+
 export async function loadLists(fetchJson, origin, rootPublicKey, now) {
   const lists = { programs: null, pubkeys: null, programsError: null, pubkeysError: null };
   try {
     lists.programs = await verifyPrograms(await fetchJson(origin + LIST_PATHS[0]), rootPublicKey, origin, now);
   } catch (e) {
-    lists.programsError = e instanceof WatchError ? e.code : "missing";
+    lists.programsError = listError(e);
   }
   try {
     lists.pubkeys = await verifyPubKeys(await fetchJson(origin + LIST_PATHS[1]), rootPublicKey, origin, now);
   } catch (e) {
-    lists.pubkeysError = e instanceof WatchError ? e.code : "missing";
+    lists.pubkeysError = listError(e);
   }
   return lists;
 }

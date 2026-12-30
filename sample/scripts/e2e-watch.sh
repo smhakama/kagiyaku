@@ -227,12 +227,22 @@ ok "画面の検査の弱み: 取り直しにだけ本物を返す差し替え�
 
 # --- 6d. 一覧か公開鍵の返事を終わらせない相手に、見回りが待たされたままにならない (2026-12-30 の点検) ---
 # 見回りの代わりの道具で見る (取りに行く 1 回の上限を、確認のために短くする)。拡張の側は、Firefox でしか見られない。
-scripts/watch-swap.sh "$ROOT" drip-list >/dev/null
-KY_PATROL_FETCH_MS=1500 expect_halt "一覧の返事を終わらせない" list_invalid
-resume
-scripts/watch-swap.sh "$ROOT" drip-pubkey >/dev/null
-KY_PATROL_FETCH_MS=1500 expect_halt "公開鍵の返事を終わらせない" pubkey
-resume
+# 上限で切れた回は、食い違いでなく「終わらなかった見回り」として机に届く。3 回つづくと、受付が止まる。
+slow_patrol() { # slow_patrol 説明: 上限を短くした見回りを 1 回動かし、「終わらなかった見回り」として届くことを見る
+  local out; out="$(KY_PATROL_FETCH_MS=1500 patrol)"
+  grep -q '"ok":false,"incomplete":true' <<<"$out" || fail "$1: 終わらなかった見回りとして届いていない ($out)"
+  grep -q '"posted":204' <<<"$out" || fail "$1: 机が、見回りの結果を受けなかった ($out)"
+}
+for mode in drip-list drip-pubkey; do
+  sleep 1 # 再開と同じ秒に入らないようにする
+  scripts/watch-swap.sh "$ROOT" "$mode" >/dev/null
+  slow_patrol "$mode"; slow_patrol "$mode"
+  expect halted false "$mode: 終わらなかった見回り 2 回で、止まった"
+  slow_patrol "$mode"
+  expect halted true "$mode: 終わらなかった見回りが 3 回つづいたのに、止まっていない"
+  resume
+done
+ok "一覧・公開鍵の返事を終わらせない形: 見回りは待たされたままにならず、終わらなかった見回りとして届き、3 回つづくと受付が止まった"
 
 # --- 7. 元に戻した後は、見回りが合う (差し替えを外せば、食い違いが出つづけないこと) ---
 out="$(patrol)"
