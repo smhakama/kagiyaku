@@ -52,7 +52,7 @@
 | 見守りの点検: 攻撃する側の目 (2026-12-29) | 見守りの設計と見本に、どんな攻撃の道が見つかったか・どれが推測か・どう扱ったか | [research/review-attacker-view-20261229.md](../research/review-attacker-view-20261229.md) | 2026-12-29 |
 | 文書の通しの点検 (2026-12-29) | 見守りを足した後の文書に、どんな食い違いと言いすぎが見つかり、どう扱ったか・何を見ていないか | [research/review-full-20261229.md](../research/review-full-20261229.md) | 2026-12-29 |
 | 見守りの点検の 2 回目と、英語版の突き合わせ (2026-12-29) | 1 回目の直しの後に何が見つかり、どう扱ったか・英語版は日本語とどこが違っていたか・何を直していないか | [research/review-round2-20261229.md](../research/review-round2-20261229.md) | 2026-12-29 |
-| 見守りの点検の 4 回目と 5 回目 (2026-12-30) | 3 回目の後に変えた所から何が見つかり、どう扱ったか・何を直していないか・この後に何が要るか | [research/review-round4-20261230.md](../research/review-round4-20261230.md) | 2026-12-30 |
+| 見守りの点検の 4 回目・5 回目と、最後のレビューと点検 (2026-12-30) | 3 回目の後に変えた所から何が見つかり、どう扱ったか・何を直していないか・この後に何が要るか | [research/review-round4-20261230.md](../research/review-round4-20261230.md) | 2026-12-30 |
 | 見本が受けたレビューと監査の経緯 | 見本のコードが、何回・どんなレビューを受け、何を指摘され、どう直したか | [research/sample-review-history.md](../research/sample-review-history.md) | 2026-12-27 |
 | 文書の通しの点検 (2026-12-27 の仕上げ) | 公開の前に文書を通しで点検して、何が見つかり、どう扱ったか・何を見ていないか | [research/review-full-20261227.md](../research/review-full-20261227.md) | 2026-12-27 |
 | Windows での確認の結果の置き場 | 見本を Windows で動かして見た結果をどこにどう置くか・何を書くか | [research/verification/README.md](../research/verification/README.md) | 2026-12-26 |
