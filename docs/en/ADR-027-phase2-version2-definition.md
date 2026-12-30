@@ -26,7 +26,7 @@ The purpose ([ADR-001](../decisions/ADR-001-purpose-public-design-reference.md))
 | 4 | It does not say too much. The range of protection and loss, and "what may be written and what is not written" (ADR-025 and design skeleton §10.1), are aligned across the README, the design skeleton and the description of the sample |
 | 5 | The English version is aligned with the Japanese version |
 
-When the five are met, the tag `v2.0.0` is made. The reviews are run by the drafter as a separate pair of eyes; they are not reviews by a human expert.
+When the five are met, the tag `v2.0.0` is made (made on 2026-12-30; the user decided to regard all five as met. What was left is in `PROGRESS.md`, section "フェイズ 2 の条件", Japanese). The reviews are run by the drafter as a separate pair of eyes; they are not reviews by a human expert.
 
 ## What is not included in Version 2 (candidates for Phase 3)
 
@@ -35,6 +35,7 @@ When the five are met, the tag `v2.0.0` is made. The reviews are run by the draf
 - A browser extension of distributable quality; the operation of the shop registry and the report intakes.
 - Found in the review of 2026-12-29 and postponed: a form in which the browser extension fetches the manifests ahead of time, or from somewhere other than the shop's server (to make devices with the browser extension harder to recognise); a means of revoking signatures;
   how unfinished patrols are counted; the handling of response headers; a measure to clear what remains on customers' devices when resuming; the browser extension looking at which page a request came from.
+  (At present, the sample treats only a reload header (`Refresh`) on a page response as a mismatch; the user decided this on 2026-12-30. Other headers are not compared. Unfinished patrols are still counted consecutively; only the handling of rounds cut off by the time limit, and of rounds that began before a resume, was corrected.)
 - Postponed by the owner's decision on 2026-12-30: a form that does not put paths missing from the manifest into reports (now the part before `?` is included); a form in which responses from sites not in the registry do not go through the browser extension at all (now it holds each response until it ends, then hands it to the page);
   separating the credential to stop from the credential to resume; a form that discards only the shipping keys while accepting orders is stopped; a form in which the desk accepts patrol results even while it waits for a reply from an intake; carrying both the old and the new keys in the public-key manifest; including, in the range of people informed of a swap, those who used a page left on their device after the stop; comparing a path that carries `?` with the `?` part removed (now it is stopped as a path missing from the manifest even when the content is the correct one); an upper limit on the size of fetched responses and held bodies.
 - A review by an outside expert. Version 2 is also released still described as "a design under consideration".

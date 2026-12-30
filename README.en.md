@@ -16,7 +16,7 @@ and aims to publish it as documents and a small sample that other developers can
 ## The axis of the thinking
 
 Rather than keeping every intrusion out, the aim is to **reduce the amount that can be taken at one time, make it so that nothing can be taken without staying, and notice early**.
-Version 1 has no mechanism for noticing a swap of the screen's program. In Phase 2, we have started writing the design of a watch by users' devices
+Version 1 has no mechanism for noticing a swap of the screen's program. In Phase 2 (Version 2), we wrote the design of a watch by users' devices
 (`docs/en/design-skeleton.md` §10, `docs/en/ADR-025-watch-by-users-what-it-protects.md` and `docs/en/ADR-026-watch-mechanism.md`).
 **It is a design under consideration. There is a sample for the chain (swap → notice → report → re-check → stop accepting orders) and for the in-page check, and it has only been run on one version of Firefox, by automated operation (`sample/README.md`, section "第 3 段", Japanese). The in-page check misses the case where the whole page is replaced and the case where the correct file is returned only when it fetches again (in the verification of the sample, a device with the extension noticed both). "Notice early" has not been achieved. What is protected and how much is lost are in `docs/en/design-skeleton.md` §10.1. The data of people who used the page before it is noticed cannot be protected. Even after accepting orders is stopped, some people are expected to have data stolen through a page that remained on their device (inferred). The review of 2026-12-29 found weaknesses, among them that a device with the extension is expected to be recognisable by the server (`docs/en/design-skeleton.md` §7 items 32 and 40).** The outlook on how we proceed is in `ROADMAP.en.md`.
 
@@ -51,7 +51,7 @@ The detailed points are in `docs/research/first-discussion-20261225.md`.
   This has not been confirmed by an expert. A shop that uses this design must check with an expert itself
   (`docs/decisions/ADR-012-provisional-no-retention-duty-for-address.md`).
 - Version 1 is the tag `v1.0.0`. What was taken to constitute Version 1 is in `docs/decisions/ADR-019-phase1-version1-definition.md`.
-  main is partway through Phase 2, which came after. A mechanism for noticing a swap of the screen and the public keys is not in Version 1; in Phase 2 we wrote its design and added a sample (`sample/README.md`, section "第 3 段", Japanese).
+  Version 2 is the tag `v2.0.0` (Phase 2; `docs/en/ADR-027-phase2-version2-definition.md`). A mechanism for noticing a swap of the screen and the public keys is not in Version 1; in Phase 2 we wrote its design and added a sample (`sample/README.md`, section "第 3 段", Japanese).
 
 ## Reading order
 
